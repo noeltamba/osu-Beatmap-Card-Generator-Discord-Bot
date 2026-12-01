@@ -18,10 +18,25 @@ const {
 const { generateMiniScoreCard } = require('./miniScoreCardGenerator');
 const { generateProfileCard } = require('./profileCardGenerator');
 const { generateVersusCard } = require('./versusCardGenerator');
+const {
+  generateBeatmapLeaderboardCard,
+  generateServerPpLeaderboardCard
+} = require('./leaderboardCardGenerator');
+const {
+  invalidateGuildMemberCache,
+  parseLeaderboardArgs,
+  resolveTargetBeatmapId,
+  formatLeaderboardFilterTags,
+  fetchBeatmapLeaderboardData,
+  fetchServerPpLeaderboardData,
+  createBeatmapLeaderboardComponents,
+  createServerPpLeaderboardComponents
+} = require('./leaderboardHelper');
 const { createAboutMessage } = require('./aboutEmbed');
 const {
   getLinkedUser,
   linkUser,
+  recordUserGuild,
   unlinkUser,
   getUserLanguage
 } = require('./database');
@@ -107,6 +122,9 @@ function createBeatmapButtons(beatmap, originalInput = null, lang = 'en') {
  * @param {object} osuApi 
  */
 async function handlePrefixCommand(message, osuApi) {
+  if (message.guildId && message.author?.id) {
+    recordUserGuild(message.author.id, message.guildId);
+  }
   const lang = getUserLanguage(message.author.id);
   const content = message.content.trim();
 
@@ -775,7 +793,8 @@ async function handlePrefixCommand(message, osuApi) {
     try {
       await message.channel.sendTyping().catch(() => { });
       const user = await osuApi.getUser(username);
-      linkUser(message.author.id, user.id, user.username);
+      linkUser(message.author.id, user.id, user.username, message.guildId);
+      if (message.guildId) invalidateGuildMemberCache(message.guildId);
       const rankStr = user.statistics?.global_rank ? ` (Rank: #${user.statistics.global_rank.toLocaleString()})` : '';
       return message.reply({ content: t(lang, 'link_success', { username: user.username, rank: rankStr }) });
     } catch (err) {
@@ -786,7 +805,204 @@ async function handlePrefixCommand(message, osuApi) {
   // 8. Unlink Account: ;unlink
   if (cmd === 'unlink') {
     const success = unlinkUser(message.author.id);
+    if (success && message.guildId) invalidateGuildMemberCache(message.guildId);
     return message.reply({ content: success ? t(lang, 'unlink_success') : t(lang, 'unlink_not_linked') });
+  }
+
+  // 8b. Beatmap & Server Leaderboards: ;lb, ;glb, ;leaderboard, ;slb, ;serverlb, ;servertop, ;stop
+  if (['lb', 'glb', 'leaderboard', 'slb', 'serverlb', 'servertop', 'stop'].includes(cmd)) {
+    const isId = lang === 'id';
+
+    // Interactive Help Guide (;lb help / ;slb help)
+    if (args.length === 1 && ['help', 'h', '-h', '--help', '?'].includes(args[0].toLowerCase())) {
+      const lbHelpEmbed = new EmbedBuilder()
+        .setColor('#38bdf8')
+        .setTitle(isId ? '🏆 Panduan Perintah Leaderboard (`;lb` & `;slb`)' : '🏆 Leaderboard Commands Guide (`;lb` & `;slb`)')
+        .setDescription(
+          isId
+            ? 'Tampilkan kartu visual **Leaderboard Beatmap (Global / Server)** atau **Leaderboard Total PP Server Discord** lengkap dengan filter mod, pengurutan, dan tombol interaktif!\n\n' +
+              '**Format Beatmap:** `;lb [beatmap] [opsi...]` *(Global)* • `;slb [beatmap] [opsi...]` *(Server)*\n' +
+              '**Format Server PP:** `;slb pp [opsi...]` atau `;servertop [opsi...]`'
+            : 'Display frosted-glass **Beatmap Leaderboards (Global / Server)** or **Discord Server Overall PP Leaderboards** with mod filters, custom sorting, and interactive buttons!\n\n' +
+              '**Beatmap Format:** `;lb [beatmap] [options...]` *(Global)* • `;slb [beatmap] [options...]` *(Server)*\n' +
+              '**Server PP Format:** `;slb pp [options...]` or `;servertop [options...]`'
+        )
+        .addFields(
+          {
+            name: isId ? '🌐 Cakupan Leaderboard' : '🌐 Leaderboard Scopes',
+            value:
+              '`;lb` / `;glb` — ' + (isId ? 'Top 50 Global + pin skor terbaik kamu (otomatis deteksi map di chat/reply)' : 'Global Top 50 + your pinned PB (auto-detects map from reply/recent chat)') + '\n' +
+              '`;slb` / `;lb server` — ' + (isId ? 'Adu skor beatmap antar member server Discord yang sudah `;link`' : 'Rank linked Discord server members against each other on a beatmap') + '\n' +
+              '`;slb pp` / `;servertop` — ' + (isId ? 'Peringkat Total PP & statistik Bancho seluruh member server Discord' : 'Overall Total PP & Bancho stats ranking across the Discord server'),
+            inline: false
+          },
+          {
+            name: isId ? '🛠️ Filter Mods, Combo & Pengurutan' : '🛠️ Mods, Combo & Sorting Options',
+            value:
+              '`+HDDT` / `mods=HDDT` — ' + (isId ? 'Filter mod (`+HDDT!` untuk persis, `+NM` untuk NoMod)' : 'Filter mods (`+HDDT!` for exact match, `+NM` for NoMod)') + '\n' +
+              '`fc=true` — ' + (isId ? 'Hanya skor Full Combo' : 'Full Combo plays only') + '\n' +
+              '`sort=score|pp|acc|combo|miss` — ' + (isId ? 'Urutan skor pada Beatmap Leaderboard' : 'Sort order on Beatmap Leaderboards') + '\n' +
+              '`sort=pp|acc|playcount|playtime` — ' + (isId ? 'Urutan pada `;slb pp` / `;servertop`' : 'Sort order on `;slb pp` / `;servertop`') + '\n' +
+              '`mode=osu|taiko|catch|mania` • `page=1..N`',
+            inline: false
+          },
+          {
+            name: isId ? '💡 Contoh Penggunaan' : '💡 Examples',
+            value:
+              '• `;lb` *(reply pesan skor/map apa pun)*\n' +
+              '• `;slb +HDDT sort=pp`\n' +
+              '• `;lb 129891 +HR fc=true`\n' +
+              '• `;slb pp` • `;servertop sort=playtime mania`',
+            inline: false
+          }
+        )
+        .setFooter({
+          text: isId
+            ? 'Tip: Gunakan tombol 🌐 Global / 🏠 Server di bawah kartu untuk berpindah tampilan secara instan!'
+            : 'Tip: Click the 🌐 Global / 🏠 Server button below any beatmap leaderboard card to switch views instantly!'
+        });
+
+      try {
+        return await message.reply({ embeds: [lbHelpEmbed] });
+      } catch (err) {
+        if (err.code === 50013 || err.message?.includes('Missing Permissions')) {
+          const plainLbHelp = isId
+            ? `🏆 **Panduan Leaderboard (\`;lb\` & \`;slb\`)**\n` +
+              `• \`;lb [map] [opsi]\` : Leaderboard Global + pin PB kamu\n` +
+              `• \`;slb [map] [opsi]\` : Leaderboard Beatmap Server Discord\n` +
+              `• \`;slb pp\` / \`;servertop\` : Leaderboard Total PP Server Discord\n` +
+              `• **Opsi:** \`+HDDT\`, \`+HDDT!\`, \`+NM\`, \`fc=true\`, \`sort=pp|acc|score|combo\`, \`mode=osu|taiko|catch|mania\``
+            : `🏆 **Leaderboard Guide (\`;lb\` & \`;slb\`)**\n` +
+              `• \`;lb [map] [options]\` : Global Beatmap Leaderboard + pinned PB\n` +
+              `• \`;slb [map] [options]\` : Discord Server Beatmap Leaderboard\n` +
+              `• \`;slb pp\` / \`;servertop\` : Discord Server Overall PP Leaderboard\n` +
+              `• **Options:** \`+HDDT\`, \`+HDDT!\`, \`+NM\`, \`fc=true\`, \`sort=pp|acc|score|combo\`, \`mode=osu|taiko|catch|mania\``;
+          return await message.reply({ content: plainLbHelp }).catch(() => { });
+        }
+        throw err;
+      }
+    }
+
+    let defaultScope = 'global';
+    if (['slb', 'serverlb'].includes(cmd)) defaultScope = 'server';
+    if (['servertop', 'stop'].includes(cmd)) defaultScope = 'server_pp';
+
+    const lbOpts = parseLeaderboardArgs(args, defaultScope);
+
+    // Case A: Server Overall PP Leaderboard (;slb pp / ;servertop)
+    if (lbOpts.scope === 'server_pp') {
+      if (!message.guild) {
+        return message.reply({ content: t(lang, 'lb_server_only') });
+      }
+
+      try {
+        await message.channel.sendTyping().catch(() => { });
+        const ppData = await fetchServerPpLeaderboardData({
+          osuApi,
+          guild: message.guild,
+          callerDiscordId: message.author.id,
+          opts: lbOpts
+        });
+
+        if (ppData.linkedGuildMembersCount === 0) {
+          return message.reply({ content: t(lang, 'lb_server_no_linked') });
+        }
+
+        const filterTags = formatLeaderboardFilterTags(lbOpts, lang);
+        const guildInfo = {
+          name: message.guild.name,
+          iconUrl: message.guild.iconURL({ extension: 'png', size: 256 }),
+          bannerUrl: message.guild.bannerURL({ extension: 'png', size: 1024 })
+        };
+
+        const imageBuffer = await generateServerPpLeaderboardCard(guildInfo, ppData.pageUsers, {
+          lang,
+          filterTags,
+          currentPage: ppData.currentPage,
+          totalPages: ppData.totalPages,
+          totalCount: ppData.totalCount,
+          mode: ppData.mode,
+          callerOsuId: ppData.callerOsuId,
+          callerEntry: ppData.callerEntry
+        });
+
+        const attachment = new AttachmentBuilder(imageBuffer, {
+          name: `servertop_${message.guild.id}_p${ppData.currentPage}.png`
+        });
+        const components = createServerPpLeaderboardComponents({
+          currentPage: ppData.currentPage,
+          totalPages: ppData.totalPages,
+          sort: ppData.sort,
+          mode: ppData.mode
+        });
+
+        return message.reply({ files: [attachment], components });
+      } catch (err) {
+        console.error(`Error in ;${cmd} (server_pp):`, err.message);
+        return message.reply({ content: t(lang, 'lb_error', { message: err.message }) }).catch(() => { });
+      }
+    }
+
+    // Case B: Beatmap Leaderboard (Global or Server)
+    if (lbOpts.scope === 'server' && !message.guild) {
+      return message.reply({ content: t(lang, 'lb_server_only') });
+    }
+
+    try {
+      await message.channel.sendTyping().catch(() => { });
+      const { beatmapId, beatmap: preloadedBm } = await resolveTargetBeatmapId({
+        beatmapInput: lbOpts.beatmapInput,
+        message,
+        osuApi
+      });
+
+      if (!beatmapId) {
+        return message.reply({ content: t(lang, 'lb_no_beatmap') });
+      }
+
+      const lbData = await fetchBeatmapLeaderboardData({
+        osuApi,
+        beatmapId,
+        preloadedBeatmap: preloadedBm,
+        scope: lbOpts.scope,
+        guild: message.guild,
+        callerDiscordId: message.author.id,
+        opts: lbOpts
+      });
+
+      const filterTags = formatLeaderboardFilterTags(lbOpts, lang);
+      const imageBuffer = await generateBeatmapLeaderboardCard(lbData.beatmap, lbData.pageScores, {
+        lang,
+        scope: lbData.scope,
+        guildName: message.guild?.name || 'Discord Server',
+        filterTags,
+        currentPage: lbData.currentPage,
+        totalPages: lbData.totalPages,
+        totalCount: lbData.totalCount,
+        mode: lbData.mode,
+        mods: lbOpts.mods,
+        callerOsuId: lbData.callerOsuId,
+        callerEntry: lbData.callerEntry
+      });
+
+      const attachment = new AttachmentBuilder(imageBuffer, {
+        name: `leaderboard_${lbData.scope}_bm${lbData.beatmap.id}_p${lbData.currentPage}.png`
+      });
+      const components = createBeatmapLeaderboardComponents({
+        beatmap: lbData.beatmap,
+        scope: lbData.scope,
+        currentPage: lbData.currentPage,
+        totalPages: lbData.totalPages,
+        opts: lbOpts,
+        inGuild: Boolean(message.guild),
+        lang
+      });
+
+      return message.reply({ files: [attachment], components });
+    } catch (err) {
+      console.error(`Error in ;${cmd}:`, err.message);
+      return message.reply({ content: t(lang, 'lb_error', { message: err.message }) }).catch(() => { });
+    }
   }
 
   // 9. GitHub Repository: ;github, ;repo
@@ -839,7 +1055,10 @@ async function handlePrefixCommand(message, osuApi) {
         },
         {
           name: isId ? '📊 Skor Penuh, Profil & Leaderboard' : '📊 Full Score, Profile & Leaderboard',
-          value: '`;vs <player>` - ' + (isId ? 'Tanding skor / profil head-to-head (opsional: reply beatmap)' : 'Head-to-head showdown on beatmap / profile') + '\n' +
+          value:
+            '`;lb [map] [opsi]` - ' + (isId ? 'Leaderboard Global beatmap + pin PB kamu (`;lb help` untuk panduan)' : 'Global beatmap leaderboard + pinned PB (`;lb help` for guide)') + '\n' +
+            '`;slb [map] [opsi]` - ' + (isId ? 'Leaderboard beatmap antar member Server Discord (`;slb pp` untuk Total PP Server)' : 'Discord Server beatmap leaderboard (`;slb pp` for Server Total PP)') + '\n' +
+            '`;vs <player>` - ' + (isId ? 'Tanding skor / profil head-to-head (opsional: reply beatmap)' : 'Head-to-head showdown on beatmap / profile') + '\n' +
             '`;c [player]` - ' + (isId ? 'Bandingkan / cek skor di beatmap (reply pesan bot apa pun)' : 'Compare / check best score on map (reply to any bot message)') + '\n' +
             '`;pcard [player]` - ' + (isId ? 'Kartu profil modern & breakdown skill (Aim, Speed, Acc)' : 'Modern profile card with Aim/Speed/Acc breakdown') + '\n' +
             '`;r [player]` - ' + (isId ? 'Kartu skor terbaru detail penuh' : 'Detailed recent score card') + '\n' +
@@ -867,6 +1086,8 @@ async function handlePrefixCommand(message, osuApi) {
         const plainHelp = isId
           ? `⚡ **Columbina Bot - Perintah Prefix (;)**\n\n` +
           `• \`;about\` : Penjelasan & informasi lengkap Columbina Bot\n` +
+          `• \`;lb [map] [opsi]\` : Leaderboard Global Beatmap (lihat \`;lb help\`)\n` +
+          `• \`;slb [map]\` / \`;slb pp\` : Leaderboard Beatmap / Total PP Server Discord\n` +
           `• \`;vs <player> [player2]\` : Tanding skor/profil head-to-head (opsional reply beatmap)\n` +
           `• \`;c [player]\` : Bandingkan top skor di beatmap (reply pesan bot)\n` +
           `• \`;pcard [player]\` : Kartu Profil Modern (Aim, Speed, Acc Breakdown)\n` +
@@ -882,6 +1103,8 @@ async function handlePrefixCommand(message, osuApi) {
           `💡 *Tip: Slash command (/) juga tetap aktif dan bisa digunakan kapan saja!*`
           : `⚡ **Columbina Bot - Prefix Commands (;)**\n\n` +
           `• \`;about\` : Detailed information & Columbina Bot guide\n` +
+          `• \`;lb [map] [options]\` : Global Beatmap Leaderboard (see \`;lb help\`)\n` +
+          `• \`;slb [map]\` / \`;slb pp\` : Discord Server Beatmap / Overall PP Leaderboard\n` +
           `• \`;vs <player> [player2]\` : Head-to-head showdown on beatmap/profile\n` +
           `• \`;c [player]\` : Compare personal best on beatmap (reply to bot message)\n` +
           `• \`;pcard [player]\` : Modern Profile Card (Aim, Speed, Acc Breakdown)\n` +

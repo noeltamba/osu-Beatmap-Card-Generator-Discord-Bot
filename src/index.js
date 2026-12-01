@@ -28,11 +28,28 @@ const {
 const { generateMiniScoreCard } = require('./miniScoreCardGenerator');
 const { generateProfileCard } = require('./profileCardGenerator');
 const { generateVersusCard } = require('./versusCardGenerator');
+const {
+  generateBeatmapLeaderboardCard,
+  generateServerPpLeaderboardCard
+} = require('./leaderboardCardGenerator');
+const {
+  invalidateGuildMemberCache,
+  parseLeaderboardArgs,
+  resolveTargetBeatmapId,
+  formatLeaderboardFilterTags,
+  fetchBeatmapLeaderboardData,
+  fetchServerPpLeaderboardData,
+  decodeBeatmapLbCustomId,
+  createBeatmapLeaderboardComponents,
+  decodeServerPpCustomId,
+  createServerPpLeaderboardComponents
+} = require('./leaderboardHelper');
 const { createAboutMessage } = require('./aboutEmbed');
 const { handlePrefixCommand } = require('./prefixHandler');
 const {
   getLinkedUser,
   linkUser,
+  recordUserGuild,
   unlinkUser,
   getUserLanguage,
   setUserLanguage
@@ -539,6 +556,121 @@ const aboutCommand = new SlashCommandBuilder()
     id: 'Tampilkan informasi lengkap, fitur unggulan, dan tautan resmi Columbina Bot'
   });
 
+const leaderboardCommand = new SlashCommandBuilder()
+  .setName('leaderboard')
+  .setDescription('Display Global or Discord Server leaderboard card for an osu! beatmap')
+  .setDescriptionLocalizations({
+    id: 'Tampilkan kartu leaderboard Global atau Server Discord pada sebuah beatmap osu!'
+  })
+  .addStringOption(option =>
+    option
+      .setName('beatmap')
+      .setDescription('Beatmap link or ID (optional — auto-detects recent beatmap in chat if omitted)')
+      .setDescriptionLocalizations({
+        id: 'Link atau ID beatmap (opsional — otomatis mendeteksi beatmap terbaru di chat jika kosong)'
+      })
+      .setRequired(false)
+  )
+  .addStringOption(option =>
+    option
+      .setName('scope')
+      .setDescription('Leaderboard scope: Global Top 50 or Discord Server members')
+      .setDescriptionLocalizations({
+        id: 'Cakupan leaderboard: Global Top 50 atau member Server Discord ini'
+      })
+      .setRequired(false)
+      .addChoices(
+        { name: '🌐 Global Leaderboard (Default)', value: 'global' },
+        { name: '🏠 Discord Server Leaderboard', value: 'server' }
+      )
+  )
+  .addStringOption(option =>
+    option
+      .setName('mods')
+      .setDescription('Filter by mods (e.g. HDDT, +HDDT!, NM)')
+      .setDescriptionLocalizations({
+        id: 'Filter berdasarkan mods (cth: HDDT, +HDDT!, NM)'
+      })
+      .setRequired(false)
+  )
+  .addStringOption(option =>
+    option
+      .setName('sort')
+      .setDescription('Sort order of leaderboard plays')
+      .setDescriptionLocalizations({
+        id: 'Urutan skor pada leaderboard'
+      })
+      .setRequired(false)
+      .addChoices(
+        { name: 'Official Score (Default)', value: 'score' },
+        { name: 'Highest PP', value: 'pp' },
+        { name: 'Highest Accuracy', value: 'acc' },
+        { name: 'Highest Combo', value: 'combo' },
+        { name: 'Lowest Misses', value: 'miss' }
+      )
+  )
+  .addBooleanOption(option =>
+    option
+      .setName('fc')
+      .setDescription('Show Full Combo plays only')
+      .setDescriptionLocalizations({
+        id: 'Tampilkan hanya skor Full Combo (FC)'
+      })
+      .setRequired(false)
+  )
+  .addStringOption(option =>
+    option
+      .setName('mode')
+      .setDescription('osu! game mode')
+      .setDescriptionLocalizations({
+        id: 'Mode permainan osu!'
+      })
+      .setRequired(false)
+      .addChoices(
+        { name: 'osu!standard', value: 'osu' },
+        { name: 'osu!taiko', value: 'taiko' },
+        { name: 'osu!catch', value: 'fruits' },
+        { name: 'osu!mania', value: 'mania' }
+      )
+  );
+
+const servertopCommand = new SlashCommandBuilder()
+  .setName('servertop')
+  .setDescription('Display Discord Server Overall PP & Bancho performance leaderboard')
+  .setDescriptionLocalizations({
+    id: 'Tampilkan kartu leaderboard Total PP & performa Bancho seluruh member Server Discord ini'
+  })
+  .addStringOption(option =>
+    option
+      .setName('sort')
+      .setDescription('Metric to rank server members by')
+      .setDescriptionLocalizations({
+        id: 'Kriteria pengurutan peringkat member server'
+      })
+      .setRequired(false)
+      .addChoices(
+        { name: 'Total PP (Default)', value: 'pp' },
+        { name: 'Hit Accuracy', value: 'acc' },
+        { name: 'Play Count', value: 'playcount' },
+        { name: 'Play Time', value: 'playtime' }
+      )
+  )
+  .addStringOption(option =>
+    option
+      .setName('mode')
+      .setDescription('osu! game mode')
+      .setDescriptionLocalizations({
+        id: 'Mode permainan osu!'
+      })
+      .setRequired(false)
+      .addChoices(
+        { name: 'osu!standard', value: 'osu' },
+        { name: 'osu!taiko', value: 'taiko' },
+        { name: 'osu!catch', value: 'fruits' },
+        { name: 'osu!mania', value: 'mania' }
+      )
+  );
+
 function createScoreButtons(score, originalInput = null, lang = 'en') {
   const row = new ActionRowBuilder();
   const beatmap = score.beatmap || {};
@@ -605,7 +737,7 @@ function createBeatmapButtons(beatmap, originalInput = null, lang = 'en') {
 
 const STATUS_STATE_FILE = path.join(__dirname, '..', 'data', 'status_state.json');
 const DEFAULT_PRESENCE = ';help | osu! Image Generator ✨';
-const UPDATE_PRESENCE = '✨ v1.5.0 Updated: New ;rl Recent List & Combo Filters! | ;help';
+const UPDATE_PRESENCE = '✨ v1.6.0 Updated: Beatmap & Server Leaderboards (;lb / ;slb)! | ;help';
 const UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // 1 minggu (7 hari)
 const MAX_TIMEOUT_MS = 2147483647; // Batas aman 32-bit signed integer untuk setTimeout (~24.8 hari)
 
@@ -705,7 +837,7 @@ client.once(Events.ClientReady, async () => {
 
   // Register Global Slash Commands
   try {
-    console.log('Registering Slash Commands (/link, /unlink, /language, /recent, /recentlist, /top, /beatmap, /showcase, /scorecard, /miniscorecard, /profile, /pcard, /compare, /versus, /vs, /github, /about)...');
+    console.log('Registering Slash Commands (/link, /unlink, /language, /recent, /recentlist, /top, /leaderboard, /servertop, /beatmap, /showcase, /scorecard, /miniscorecard, /profile, /pcard, /compare, /versus, /vs, /github, /about)...');
     await client.application.commands.set([
       linkCommand,
       unlinkCommand,
@@ -713,6 +845,8 @@ client.once(Events.ClientReady, async () => {
       recentCommand,
       recentlistCommand,
       topCommand,
+      leaderboardCommand,
+      servertopCommand,
       beatmapCommand,
       showcaseCommand,
       scorecardCommand,
@@ -733,7 +867,11 @@ client.once(Events.ClientReady, async () => {
 
 // Handle Interactions (Slash Commands & Buttons)
 client.on(Events.InteractionCreate, async interaction => {
-  // Handle Language Button Selection
+  if (interaction.guildId && interaction.user?.id) {
+    recordUserGuild(interaction.user.id, interaction.guildId);
+  }
+
+  // Handle Interactive Buttons
   if (interaction.isButton()) {
     if (interaction.customId === 'set_lang_en' || interaction.customId === 'set_lang_id') {
       const chosenLang = interaction.customId === 'set_lang_id' ? 'id' : 'en';
@@ -744,6 +882,140 @@ client.on(Events.InteractionCreate, async interaction => {
         embeds: [],
         components: []
       });
+    }
+
+    // Beatmap Leaderboard Interactive Toggle / Pagination Buttons
+    if (interaction.customId.startsWith('lb|') && !interaction.customId.startsWith('lb|noop|')) {
+      const btnLang = getUserLanguage(interaction.user.id);
+      const decoded = decodeBeatmapLbCustomId(interaction.customId);
+      if (!decoded) return;
+
+      if (decoded.scope === 'server' && !interaction.guild) {
+        return interaction.reply({
+          content: t(btnLang, 'lb_server_only'),
+          ephemeral: true
+        });
+      }
+
+      try {
+        await interaction.deferUpdate();
+        const lbOpts = {
+          scope: decoded.scope,
+          mods: decoded.mods,
+          modsExact: decoded.modsExact,
+          fc: decoded.fc,
+          sort: decoded.sort,
+          mode: decoded.mode,
+          page: decoded.page
+        };
+
+        const lbData = await fetchBeatmapLeaderboardData({
+          osuApi,
+          beatmapId: decoded.beatmapId,
+          scope: decoded.scope,
+          guild: interaction.guild,
+          callerDiscordId: interaction.user.id,
+          opts: lbOpts
+        });
+
+        const filterTags = formatLeaderboardFilterTags(lbOpts, btnLang);
+        const imgBuf = await generateBeatmapLeaderboardCard(lbData.beatmap, lbData.pageScores, {
+          lang: btnLang,
+          scope: lbData.scope,
+          guildName: interaction.guild?.name || 'Discord Server',
+          filterTags,
+          currentPage: lbData.currentPage,
+          totalPages: lbData.totalPages,
+          totalCount: lbData.totalCount,
+          mode: lbData.mode,
+          mods: lbOpts.mods,
+          callerOsuId: lbData.callerOsuId,
+          callerEntry: lbData.callerEntry
+        });
+
+        const attachment = new AttachmentBuilder(imgBuf, {
+          name: `leaderboard_${lbData.scope}_bm${lbData.beatmap.id}_p${lbData.currentPage}.png`
+        });
+        const components = createBeatmapLeaderboardComponents({
+          beatmap: lbData.beatmap,
+          scope: lbData.scope,
+          currentPage: lbData.currentPage,
+          totalPages: lbData.totalPages,
+          opts: lbOpts,
+          inGuild: Boolean(interaction.guild),
+          lang: btnLang
+        });
+
+        return interaction.editReply({
+          content: '',
+          files: [attachment],
+          components
+        });
+      } catch (err) {
+        console.error('Error updating Beatmap Leaderboard button:', err.message);
+      }
+      return;
+    }
+
+    // Server Overall PP Leaderboard Pagination Buttons
+    if (interaction.customId.startsWith('slbpp|') && !interaction.customId.startsWith('slbpp|noop|')) {
+      const btnLang = getUserLanguage(interaction.user.id);
+      const decoded = decodeServerPpCustomId(interaction.customId);
+      if (!decoded || !interaction.guild) return;
+
+      try {
+        await interaction.deferUpdate();
+        const ppOpts = {
+          scope: 'server_pp',
+          sort: decoded.sort,
+          mode: decoded.mode,
+          page: decoded.page
+        };
+
+        const ppData = await fetchServerPpLeaderboardData({
+          osuApi,
+          guild: interaction.guild,
+          callerDiscordId: interaction.user.id,
+          opts: ppOpts
+        });
+
+        const filterTags = formatLeaderboardFilterTags(ppOpts, btnLang);
+        const guildInfo = {
+          name: interaction.guild.name,
+          iconUrl: interaction.guild.iconURL({ extension: 'png', size: 256 }),
+          bannerUrl: interaction.guild.bannerURL({ extension: 'png', size: 1024 })
+        };
+
+        const imgBuf = await generateServerPpLeaderboardCard(guildInfo, ppData.pageUsers, {
+          lang: btnLang,
+          filterTags,
+          currentPage: ppData.currentPage,
+          totalPages: ppData.totalPages,
+          totalCount: ppData.totalCount,
+          mode: ppData.mode,
+          callerOsuId: ppData.callerOsuId,
+          callerEntry: ppData.callerEntry
+        });
+
+        const attachment = new AttachmentBuilder(imgBuf, {
+          name: `servertop_${interaction.guild.id}_p${ppData.currentPage}.png`
+        });
+        const components = createServerPpLeaderboardComponents({
+          currentPage: ppData.currentPage,
+          totalPages: ppData.totalPages,
+          sort: ppData.sort,
+          mode: ppData.mode
+        });
+
+        return interaction.editReply({
+          content: '',
+          files: [attachment],
+          components
+        });
+      } catch (err) {
+        console.error('Error updating Server PP Leaderboard button:', err.message);
+      }
+      return;
     }
   }
 
@@ -796,7 +1068,8 @@ client.on(Events.InteractionCreate, async interaction => {
 
     try {
       const user = await osuApi.getUser(username);
-      linkUser(interaction.user.id, user.id, user.username);
+      linkUser(interaction.user.id, user.id, user.username, interaction.guildId);
+      if (interaction.guildId) invalidateGuildMemberCache(interaction.guildId);
       const rankStr = user.statistics?.global_rank ? ` (Rank: #${user.statistics.global_rank.toLocaleString()})` : '';
 
       await interaction.editReply({
@@ -813,6 +1086,9 @@ client.on(Events.InteractionCreate, async interaction => {
   // 2. Command /unlink
   if (interaction.commandName === 'unlink') {
     const success = unlinkUser(interaction.user.id);
+    if (success && interaction.guildId) {
+      invalidateGuildMemberCache(interaction.guildId);
+    }
     if (success) {
       return interaction.reply({
         content: t(lang, 'unlink_success'),
@@ -1484,6 +1760,173 @@ client.on(Events.InteractionCreate, async interaction => {
   if (interaction.commandName === 'about') {
     const aboutData = createAboutMessage(lang, interaction.client.user?.id);
     return interaction.reply(aboutData);
+  }
+
+  // 15. Handle /leaderboard command (Global or Discord Server Beatmap Leaderboard)
+  if (interaction.commandName === 'leaderboard') {
+    const scope = interaction.options.getString('scope') || 'global';
+    if (scope === 'server' && !interaction.guild) {
+      return interaction.reply({
+        content: t(lang, 'lb_server_only'),
+        ephemeral: true
+      });
+    }
+
+    const rawBeatmap = interaction.options.getString('beatmap');
+    const rawMods = interaction.options.getString('mods');
+    const sort = interaction.options.getString('sort') || 'score';
+    const fc = interaction.options.getBoolean('fc');
+    const mode = interaction.options.getString('mode');
+
+    const parsedModArgs = rawMods ? parseLeaderboardArgs([`mods=${rawMods}`], scope) : { mods: null, modsExact: false };
+    const lbOpts = {
+      scope,
+      mods: parsedModArgs.mods,
+      modsExact: parsedModArgs.modsExact,
+      fc: fc ?? null,
+      sort,
+      mode,
+      page: 1
+    };
+
+    await interaction.deferReply();
+
+    try {
+      const { beatmapId, beatmap: preloadedBm } = await resolveTargetBeatmapId({
+        beatmapInput: rawBeatmap,
+        channel: interaction.channel,
+        osuApi
+      });
+
+      if (!beatmapId) {
+        return interaction.editReply({
+          content: t(lang, 'lb_no_beatmap')
+        });
+      }
+
+      const lbData = await fetchBeatmapLeaderboardData({
+        osuApi,
+        beatmapId,
+        preloadedBeatmap: preloadedBm,
+        scope,
+        guild: interaction.guild,
+        callerDiscordId: interaction.user.id,
+        opts: lbOpts
+      });
+
+      const filterTags = formatLeaderboardFilterTags(lbOpts, lang);
+      const imageBuffer = await generateBeatmapLeaderboardCard(lbData.beatmap, lbData.pageScores, {
+        lang,
+        scope: lbData.scope,
+        guildName: interaction.guild?.name || 'Discord Server',
+        filterTags,
+        currentPage: lbData.currentPage,
+        totalPages: lbData.totalPages,
+        totalCount: lbData.totalCount,
+        mode: lbData.mode,
+        mods: lbOpts.mods,
+        callerOsuId: lbData.callerOsuId,
+        callerEntry: lbData.callerEntry
+      });
+
+      const attachment = new AttachmentBuilder(imageBuffer, {
+        name: `leaderboard_${lbData.scope}_bm${lbData.beatmap.id}_p${lbData.currentPage}.png`
+      });
+      const components = createBeatmapLeaderboardComponents({
+        beatmap: lbData.beatmap,
+        scope: lbData.scope,
+        currentPage: lbData.currentPage,
+        totalPages: lbData.totalPages,
+        opts: lbOpts,
+        inGuild: Boolean(interaction.guild),
+        originalInput: rawBeatmap,
+        lang
+      });
+
+      return interaction.editReply({
+        files: [attachment],
+        components
+      });
+    } catch (err) {
+      console.error('Error in /leaderboard command:', err);
+      return interaction.editReply({
+        content: t(lang, 'lb_error', { message: err.message })
+      });
+    }
+  }
+
+  // 16. Handle /servertop command (Discord Server Overall PP Leaderboard)
+  if (interaction.commandName === 'servertop') {
+    if (!interaction.guild) {
+      return interaction.reply({
+        content: t(lang, 'lb_server_only'),
+        ephemeral: true
+      });
+    }
+
+    const sort = interaction.options.getString('sort') || 'pp';
+    const mode = interaction.options.getString('mode') || 'osu';
+    const ppOpts = {
+      scope: 'server_pp',
+      sort,
+      mode,
+      page: 1
+    };
+
+    await interaction.deferReply();
+
+    try {
+      const ppData = await fetchServerPpLeaderboardData({
+        osuApi,
+        guild: interaction.guild,
+        callerDiscordId: interaction.user.id,
+        opts: ppOpts
+      });
+
+      if (ppData.linkedGuildMembersCount === 0) {
+        return interaction.editReply({
+          content: t(lang, 'lb_server_no_linked')
+        });
+      }
+
+      const filterTags = formatLeaderboardFilterTags(ppOpts, lang);
+      const guildInfo = {
+        name: interaction.guild.name,
+        iconUrl: interaction.guild.iconURL({ extension: 'png', size: 256 }),
+        bannerUrl: interaction.guild.bannerURL({ extension: 'png', size: 1024 })
+      };
+
+      const imageBuffer = await generateServerPpLeaderboardCard(guildInfo, ppData.pageUsers, {
+        lang,
+        filterTags,
+        currentPage: ppData.currentPage,
+        totalPages: ppData.totalPages,
+        totalCount: ppData.totalCount,
+        mode: ppData.mode,
+        callerOsuId: ppData.callerOsuId,
+        callerEntry: ppData.callerEntry
+      });
+
+      const attachment = new AttachmentBuilder(imageBuffer, {
+        name: `servertop_${interaction.guild.id}_p1.png`
+      });
+      const components = createServerPpLeaderboardComponents({
+        currentPage: ppData.currentPage,
+        totalPages: ppData.totalPages,
+        sort: ppData.sort,
+        mode: ppData.mode
+      });
+
+      return interaction.editReply({
+        files: [attachment],
+        components
+      });
+    } catch (err) {
+      console.error('Error in /servertop command:', err);
+      return interaction.editReply({
+        content: t(lang, 'lb_error', { message: err.message })
+      });
+    }
   }
 });
 

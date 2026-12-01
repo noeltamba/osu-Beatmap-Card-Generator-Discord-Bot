@@ -8,13 +8,27 @@
   [![Official Website](https://img.shields.io/badge/Official_Website-Visit_Here-f43f5e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://noeltamba.github.io/osu-Beatmap-Card-Generator-Discord-Bot/)
 
 </div>
-# 🎮 osu! Beatmap Card Generator - Release v1.5.0
+# 🎮 osu! Beatmap Card Generator - Release v1.6.0
 
-A high-performance Discord bot generating visually stunning, frosted-glass score and beatmap cards. Featuring ultra-fast prefix commands (`;`), accurate osu! API v2 score modeling, and stream-ready mini widgets.
+A high-performance Discord bot generating visually stunning, frosted-glass score, leaderboard, and beatmap cards. Featuring ultra-fast prefix commands (`;`), accurate osu! API v2 score modeling, and stream-ready mini widgets.
 
 ---
 
-### ✨ What's New in v1.5.0?
+### ✨ What's New in v1.6.0?
+
+* **🏆 Beatmap Global & Discord Server Leaderboards (`/leaderboard`, `;lb`, `;slb`)**:
+  * **Dual-Scope Frosted-Glass Leaderboards (`1180px`)**: View the official **Global Top 50** (`;lb`) or compete directly against **verified linked Discord Server members** (`;slb` / `;lb server`) on any beatmap!
+  * **Smart Auto-Detection & Reply Support**: Reply to any score or beatmap card (from Columbina, Bathbot, owo, etc.) or run `;lb` / `;slb` directly to inspect the latest beatmap in chat.
+  * **Pinned Personal Best Row**: Automatically highlights your row or pins your Personal Best score at the bottom of Global Beatmap Leaderboards when outside the visible page.
+  * **True Mod-Specific Server PBs & Combo Filters**: Uses `/scores/users/{id}/all` on Server Leaderboards so `;slb +HDDT` finds every server member's best play with those mods—plus full support for `+HDDT!`, `+NM`, `fc=true`, `sort=score|pp|acc|combo|miss`, and `mode=osu|taiko|catch|mania`.
+  * **Interactive Scope Toggle & Pagination Buttons**: Switch seamlessly between **🌐 Global** and **🏠 Server** views or flip pages (`◀` / `▶`) in-place with stateless Discord buttons, plus a built-in `;lb help` guide.
+* **👑 Discord Server Overall PP Leaderboard (`/servertop`, `;slb pp`, `;servertop`)**:
+  * Ranks all verified `/link` members in your Discord server across **Total PP**, **Global & Country Rank**, **Overall Accuracy**, **Play Count**, **Play Time**, and **SS/S Grades** using fast bulk Bancho lookups (`sort=pp|acc|playcount|playtime` & `mode=`).
+  * Zero Discord Privileged Gateway Intents required—uses cached single-member REST verification out of the box.
+
+---
+
+### 🌟 Release v1.5.0 Highlights
 
 * **📋 Visual Recent Plays List Card (`/recentlist`, `;rl`, `;recentlist`)**:
   * Generates a frosted-glass session dashboard displaying up to **15 recent plays** from the last 24 hours in a single crisp card.
@@ -144,7 +158,9 @@ A high-performance Discord bot generating visually stunning, frosted-glass score
 
 | Command | Arguments | Description |
 | :--- | :--- | :--- |
-| **`/recentlist`** *(New!)* | `[player]`, `[count]`, `[pass]`, `[fc]`, `[choke]`, `[ranked]`, `[sort]`, `[mods]`, `[grade]`, `[mode]` | Displays a visual recent plays list card (up to 15 plays) with flexible filtering and sorting. |
+| **`/leaderboard`** *(New!)* | `[beatmap]`, `[scope]`, `[mods]`, `[sort]`, `[fc]`, `[mode]` | Displays a Global Top 50 or Discord Server beatmap leaderboard card with pinned PB and interactive toggle/pagination buttons. |
+| **`/servertop`** *(New!)* | `[sort]`, `[mode]` | Displays a Discord Server Overall PP & Bancho stats leaderboard card for linked server members. |
+| **`/recentlist`** | `[player]`, `[count]`, `[pass]`, `[fc]`, `[choke]`, `[ranked]`, `[sort]`, `[mods]`, `[grade]`, `[mode]` | Displays a visual recent plays list card (up to 15 plays) with flexible filtering and sorting. |
 | **`/versus`** | `player2`, `[player1]`, `[beatmap]` | Displays a split-screen head-to-head versus card comparing scores on a beatmap or profiles. |
 | **`/profile`** | `[player]` | Displays a modern visual profile card with skill breakdown and Bancho stats. |
 | **`/compare`** | `beatmap`, `[player]` | Displays a player's personal best score on a beatmap. |
@@ -167,7 +183,10 @@ You can also use the lightning-fast `;` prefix directly in chat without opening 
 
 | Prefix Command | Aliases | Description | Example Usage |
 | :--- | :--- | :--- | :--- |
-| `;rl` *(New!)* | `;recentlist`, `;rslist` | Recent 15 plays visual list with combo filters (`;rl help` for full guide) | `;rl` • `;rl pass=true sort=pp` • `;rl fc=true` |
+| `;lb` *(New!)* | `;glb`, `;leaderboard` | Global Beatmap Leaderboard + pinned PB (`;lb help` for full guide) | `;lb` • `;lb 129891 +HDHR` • `;lb sort=pp` |
+| `;slb` *(New!)* | `;serverlb` | Discord Server Beatmap Leaderboard (or `;slb pp` for Server Total PP) | `;slb` • `;slb +HDDT` • `;slb pp` |
+| `;servertop` *(New!)* | `;stop` | Discord Server Overall PP & Bancho stats leaderboard | `;servertop` • `;servertop sort=acc mania` |
+| `;rl` | `;recentlist`, `;rslist` | Recent 15 plays visual list with combo filters (`;rl help` for full guide) | `;rl` • `;rl pass=true sort=pp` • `;rl fc=true` |
 | `;vs` | `;versus` | Head-to-head duel on beatmap or profile (supports map replies) | `;vs BTMC` • `;vs BTMC mrekk` |
 | `;c` | `;compare` | Compare/check personal best score on map (reply to any bot) | `;c` • `;c Utami` |
 | `;pcard` | `;profile`, `;p`, `;user` | Modern profile card with skill breakdown | `;pcard` • `;pcard Utami` |

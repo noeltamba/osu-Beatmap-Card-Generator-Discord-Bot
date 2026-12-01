@@ -10,6 +10,8 @@ const translations = {
     btn_invite_bot: 'Invite Columbina',
     btn_official_website: 'Official Website',
     btn_osu_web: 'osu! Website',
+    btn_lb_switch_server: 'Server Leaderboard',
+    btn_lb_switch_global: 'Global Leaderboard',
 
     // Slash Commands description localizations
     cmd_about_desc: 'Display detailed information, features, and official links of Columbina Bot',
@@ -78,10 +80,16 @@ const translations = {
     versus_neither_scores: 'ℹ️ Neither **{p1}** nor **{p2}** have a recorded score on **{beatmap}**.',
     versus_error: '❌ Failed to generate versus comparison: {message}',
 
-    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.5.0)',
-    about_embed_desc: 'Modern osu! Discord companion for visual score cards, skill breakdowns, and 1v1 duels.',
+    lb_no_beatmap: '❌ Could not find an osu! beatmap! Reply to a message containing a score/beatmap, or specify a beatmap link/ID (e.g. `;lb 129891`).',
+    lb_server_only: '❌ Server Leaderboards can only be used inside a Discord server!',
+    lb_server_no_linked: 'ℹ️ No members in this Discord server have linked an osu! account yet! Type `;link <username>` or `/link` to appear on the server leaderboard.',
+    lb_error: '❌ Failed to generate leaderboard card: {message}',
+
+    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.6.0)',
+    about_embed_desc: 'Modern osu! Discord companion for visual score cards, beatmap & server leaderboards, skill breakdowns, and 1v1 duels.',
     about_field_features_title: '🎮 Core Features',
     about_field_features_desc:
+      '• 🏆 **Beatmap & Server Leaderboards** (`/leaderboard`, `/servertop`, `;lb`, `;slb`) — Global Top 50, Discord Server map PBs, & Server Overall PP rankings\n' +
       '• <:NOTWASHED4x:1572543127896588370> **Score & Recent List** (`/recent`, `;rl`, `;m`) — Sleek cards + 15-play filtered session list\n' +
       '• 📊 **Skill Profile** (`/profile`, `;p`) — Donut breakdown of Aim, Speed, & Acc\n' +
       '• ⚔️ **Versus Duel** (`/versus`, `;vs`) — 1v1 showdown on maps or profiles\n' +
@@ -145,6 +153,8 @@ const translations = {
     btn_invite_bot: 'Undang Columbina',
     btn_official_website: 'Website Resmi',
     btn_osu_web: 'Website Resmi osu!',
+    btn_lb_switch_server: 'Leaderboard Server',
+    btn_lb_switch_global: 'Leaderboard Global',
 
     // Slash Commands description localizations
     cmd_about_desc: 'Tampilkan informasi lengkap, fitur unggulan, dan tautan resmi Columbina Bot',
@@ -213,10 +223,16 @@ const translations = {
     versus_neither_scores: 'ℹ️ Baik **{p1}** maupun **{p2}** belum memiliki skor di beatmap **{beatmap}**.',
     versus_error: '❌ Gagal membuat perbandingan versus: {message}',
 
-    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.5.0)',
-    about_embed_desc: 'Bot Discord visual osu! modern untuk pamer skor estetik, pantau profil skill, dan tanding 1v1.',
+    lb_no_beatmap: '❌ Tidak dapat menemukan beatmap osu! Harap reply pesan yang memuat skor/beatmap, atau masukkan link/ID beatmap (cth: `;lb 129891`).',
+    lb_server_only: '❌ Leaderboard Server hanya dapat digunakan di dalam server Discord!',
+    lb_server_no_linked: 'ℹ️ Belum ada member di server Discord ini yang menautkan akun osu! Ketik `;link <username>` atau `/link` agar masuk ke papan peringkat server.',
+    lb_error: '❌ Gagal membuat kartu leaderboard: {message}',
+
+    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.6.0)',
+    about_embed_desc: 'Bot Discord visual osu! modern untuk pamer skor estetik, leaderboard beatmap & server, pantau profil skill, dan tanding 1v1.',
     about_field_features_title: '🎮 Fitur Utama',
     about_field_features_desc:
+      '• 🏆 **Leaderboard Beatmap & Server** (`/leaderboard`, `/servertop`, `;lb`, `;slb`) — Top 50 Global, adu skor map satu server Discord, & peringkat Total PP Server\n' +
       '• <:NOTWASHED4x:1572543127896588370> **Skor & Recent List** (`/recent`, `;rl`, `;m`) — Kartu skor estetik + daftar 15 skor dengan filter combo\n' +
       '• 📊 **Profil Skill** (`/profile`, `;p`) — Diagram donat rasio Aim, Speed, & Acc\n' +
       '• ⚔️ **Versus Duel** (`/versus`, `;vs`) — Adu skor beatmap / profil secara langsung\n' +

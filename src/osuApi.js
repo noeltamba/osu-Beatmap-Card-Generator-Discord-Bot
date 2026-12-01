@@ -1,4 +1,4 @@
-const { calculateScorePp } = require('./ppCalculator');
+const { calculateScorePp, getBeatmapOsuContent } = require('./ppCalculator');
 
 /**
  * osu! API v2 Client with automatic OAuth token management
@@ -224,7 +224,7 @@ class OsuApi {
   async getUserBeatmapScore(beatmapId, userId, mode = null) {
     const token = await this.getAccessToken();
     const cleanUser = String(userId).trim();
-    const query = mode ? `?mode=${mode}` : '';
+    const query = mode && ['osu', 'taiko', 'fruits', 'mania'].includes(mode) ? `?mode=${mode}&ruleset=${mode}` : '';
 
     try {
       const response = await fetch(`https://osu.ppy.sh/api/v2/beatmaps/${beatmapId}/scores/users/${encodeURIComponent(cleanUser)}${query}`, {
@@ -240,11 +240,152 @@ class OsuApi {
       }
 
       const data = await response.json();
+      if (data?.score && data.position != null) {
+        data.score.leaderboard_position = data.position;
+      }
       return data?.score || null;
     } catch (err) {
       if (err.message?.includes('404')) return null;
       throw err;
     }
+  }
+
+  async getUserBeatmapScoresAll(beatmapId, userId, mode = null) {
+    const token = await this.getAccessToken();
+    const cleanUser = String(userId).trim();
+    const validMode = mode && ['osu', 'taiko', 'fruits', 'mania'].includes(mode) ? mode : null;
+    const query = validMode ? `?ruleset=${validMode}&mode=${validMode}` : '';
+
+    try {
+      const response = await fetch(`https://osu.ppy.sh/api/v2/beatmaps/${beatmapId}/scores/users/${encodeURIComponent(cleanUser)}/all${query}`, {
+        headers: this.getDefaultHeaders(token)
+      });
+
+      if (response.status === 404) {
+        return [];
+      }
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+      return Array.isArray(data?.scores) ? data.scores : [];
+    } catch (err) {
+      if (err.message?.includes('404')) return [];
+      throw err;
+    }
+  }
+
+  async getBeatmapScores(beatmapId, mode = null) {
+    const token = await this.getAccessToken();
+    const validMode = mode && ['osu', 'taiko', 'fruits', 'mania'].includes(mode) ? mode : null;
+    const query = validMode ? `?mode=${validMode}&ruleset=${validMode}` : '';
+
+    const response = await fetch(`https://osu.ppy.sh/api/v2/beatmaps/${beatmapId}/scores${query}`, {
+      headers: this.getDefaultHeaders(token)
+    });
+
+    if (response.status === 404) {
+      return [];
+    }
+
+    if (!response.ok) {
+      throw new Error(`Gagal mengambil leaderboard beatmap: HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    const scores = Array.isArray(data?.scores) ? data.scores : [];
+    scores.forEach((sc, idx) => {
+      sc.global_position = idx + 1;
+    });
+    return scores;
+  }
+
+  async getUsersBulk(userIds = [], mode = 'osu') {
+    const cleanMode = ['osu', 'taiko', 'fruits', 'mania'].includes(mode) ? mode : 'osu';
+    const uniqueIds = [...new Set(userIds.map(id => parseInt(id, 10)).filter(id => !isNaN(id) && id > 0))];
+    if (uniqueIds.length === 0) return [];
+
+    const token = await this.getAccessToken();
+    const results = [];
+    const batchSize = 50;
+
+    for (let i = 0; i < uniqueIds.length; i += batchSize) {
+      const batch = uniqueIds.slice(i, i + batchSize);
+      const query = batch.map(id => `ids[]=${encodeURIComponent(id)}`).join('&');
+
+      try {
+        const response = await fetch(`https://osu.ppy.sh/api/v2/users?${query}`, {
+          headers: this.getDefaultHeaders(token)
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          const users = Array.isArray(data?.users) ? data.users : [];
+
+          const missingModeStats = [];
+          for (const u of users) {
+            const modeStats = u.statistics_rulesets?.[cleanMode];
+            if (modeStats) {
+              u.statistics = modeStats;
+              results.push(u);
+            } else if (cleanMode === 'osu' && u.statistics) {
+              results.push(u);
+            } else {
+              missingModeStats.push(u.id);
+            }
+          }
+
+          if (missingModeStats.length > 0) {
+            const fallbackUsers = await Promise.all(
+              missingModeStats.map(uid => this.getUser(uid, cleanMode).catch(() => null))
+            );
+            for (const fu of fallbackUsers) {
+              if (fu) results.push(fu);
+            }
+          }
+          continue;
+        }
+      } catch (_) {}
+
+      // Fallback to individual lookups if bulk endpoint fails
+      const fallbackBatch = await Promise.all(
+        batch.map(uid => this.getUser(uid, cleanMode).catch(() => null))
+      );
+      for (const fu of fallbackBatch) {
+        if (fu) results.push(fu);
+      }
+    }
+
+    return results;
+  }
+
+  async enrichLeaderboardScores(scores = [], beatmap = null) {
+    if (!Array.isArray(scores) || scores.length === 0) return scores;
+    if (beatmap?.id) {
+      await getBeatmapOsuContent(beatmap.id).catch(() => null);
+    }
+
+    await Promise.all(scores.map(async sc => {
+      if (!sc) return;
+      if (beatmap) {
+        sc.beatmap = {
+          ...beatmap,
+          ...(sc.beatmap || {}),
+          id: beatmap.id,
+          max_combo: beatmap.max_combo || sc.beatmap?.max_combo,
+          difficulty_rating: beatmap.difficulty_rating || sc.beatmap?.difficulty_rating,
+          status: beatmap.status || sc.beatmap?.status
+        };
+        if (!sc.beatmapset && beatmap.beatmapset) {
+          sc.beatmapset = beatmap.beatmapset;
+        }
+      }
+      await this.enrichScoreWithBeatmapAndMods(sc);
+    }));
+
+    return scores;
   }
 
   async getScore(scoreId, mode = null) {

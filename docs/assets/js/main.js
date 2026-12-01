@@ -2,6 +2,42 @@
 
 const COMMANDS_DATA = [
   {
+    prefix: ';lb',
+    slash: '/leaderboard',
+    aliases: ';glb, ;leaderboard',
+    category: 'beatmap',
+    descEn: 'Global Beatmap Leaderboard (Top 50) with your Personal Best pinned, mod filters, and Global ↔ Server toggle buttons.',
+    descId: 'Leaderboard Global Beatmap (Top 50) lengkap dengan pin skor terbaikmu, filter mod, dan tombol pindah Global ↔ Server.',
+    example: ';lb 129891 +HDHR'
+  },
+  {
+    prefix: ';slb',
+    slash: '/leaderboard',
+    aliases: ';serverlb',
+    category: 'beatmap',
+    descEn: 'Discord Server Beatmap Leaderboard ranking linked community members head-to-head on any map (supports mod-specific PBs).',
+    descId: 'Leaderboard Beatmap Server Discord untuk adu skor antar member terhubung di map mana pun (mendukung PB per mod).',
+    example: ';slb +HDDT sort=pp'
+  },
+  {
+    prefix: ';servertop',
+    slash: '/servertop',
+    aliases: ';slb pp, ;stop',
+    category: 'profile',
+    descEn: 'Discord Server Overall PP Leaderboard ranking all linked server members across Total PP, Accuracy, Plays, and Play Time.',
+    descId: 'Leaderboard Total PP Server Discord yang mengurutkan seluruh member server berdasarkan PP, Akurasi, Play Count, dan Waktu Main.',
+    example: ';slb pp'
+  },
+  {
+    prefix: ';rl',
+    slash: '/recentlist',
+    aliases: ';recentlist, ;rslist',
+    category: 'score',
+    descEn: 'Session dashboard displaying up to 15 recent plays with flexible combo filters (pass, fc, choke, mods, sort=pp).',
+    descId: 'Dashboard sesi menampilkan hingga 15 skor terbaru dengan filter combo fleksibel (pass, fc, choke, mods, sort=pp).',
+    example: ';rl mrekk pass=true sort=pp'
+  },
+  {
     prefix: ';vs',
     slash: '/versus',
     aliases: ';versus',
@@ -164,6 +200,42 @@ const SHOWCASE_TABS = {
 // Chunk definitions for on-demand loading in Command Explorer
 // Images are NEVER requested until a user clicks a command card!
 const COMMAND_CHUNKS = {
+  ';lb': {
+    type: 'image',
+    src: 'assets/images/preview-leaderboard.png',
+    simCmd: ';lb 129891',
+    titleEn: 'Beatmap Leaderboard Card Preview (Global & Server)',
+    titleId: 'Pratinjau Kartu Leaderboard Beatmap (Global & Server)',
+    descEn: 'Top 15 frosted-glass leaderboard with podium highlights, Lazer mod pills, pinned Personal Best footer, and Global ↔ Server toggle buttons.',
+    descId: 'Leaderboard frosted-glass 15 besar dengan warna podium, badge mod Lazer, pin Personal Best di bawah, dan tombol pindah Global ↔ Server.'
+  },
+  ';slb': {
+    type: 'image',
+    src: 'assets/images/preview-leaderboard.png',
+    simCmd: ';slb +HDDT sort=pp',
+    titleEn: 'Discord Server Beatmap Leaderboard Preview',
+    titleId: 'Pratinjau Leaderboard Beatmap Server Discord',
+    descEn: 'Compares every linked member in your Discord server on the targeted beatmap using true mod-specific personal bests.',
+    descId: 'Membandingkan skor terbaik seluruh member terhubung di server Discord kamu pada beatmap tersebut lengkap dengan filter mod.'
+  },
+  ';servertop': {
+    type: 'image',
+    src: 'assets/images/preview-servertop.png',
+    simCmd: ';slb pp',
+    titleEn: 'Discord Server Overall PP Leaderboard Preview',
+    titleId: 'Pratinjau Leaderboard Total PP Server Discord',
+    descEn: 'Ranks all linked players in your Discord server by Total PP, Global Rank, Hit Accuracy, Play Count, and Play Time.',
+    descId: 'Mengurutkan seluruh pemain terhubung di server Discord kamu berdasarkan Total PP, Global Rank, Akurasi, Play Count, dan Waktu Main.'
+  },
+  ';rl': {
+    type: 'image',
+    src: 'assets/images/preview-top.png',
+    simCmd: ';rl pass=true sort=pp',
+    titleEn: 'Recent 15 Plays Session List (;rl)',
+    titleId: 'Daftar 15 Skor Sesi Terbaru (;rl)',
+    descEn: 'Displays up to 15 recent plays from the last 24h with session Pass/Fail counters and combo filter pills.',
+    descId: 'Menampilkan hingga 15 skor dari 24 jam terakhir lengkap dengan penghitung Lulus/Gagal dan badge filter aktif.'
+  },
   ';vs': {
     type: 'image',
     src: 'assets/images/preview-versus.png',
@@ -270,7 +342,7 @@ const I18N_WEB = {
     nav_commands: 'Commands',
     nav_guide: 'Quick Start',
     nav_invite: 'Add to Discord',
-    hero_pill: '✨ v1.4.2 Released — Official Showcase Website & Custom Discord Emojis',
+    hero_pill: '✨ v1.6.0 Released — Beatmap & Server Leaderboards (;lb / ;slb) + Recent List (;rl)',
     hero_title: 'Transform Your <span class="bg-gradient-to-r from-rose-400 via-purple-300 to-sky-400 bg-clip-text text-transparent">osu! Journey</span> Into Stunning Visuals',
     hero_desc: 'A next-generation Discord bot crafted to turn raw osu! gameplay metrics into elegant frosted-glass score summaries, portrait profile dashboards, 1v1 showdown duels, and stream-ready mini widgets.',
     hero_btn_invite: 'Add to Discord',
@@ -328,7 +400,7 @@ const I18N_WEB = {
     nav_commands: 'Perintah',
     nav_guide: 'Panduan',
     nav_invite: 'Undang ke Discord',
-    hero_pill: '✨ Rilis v1.4.2 — Website Showcase Resmi & Custom Emoji Discord',
+    hero_pill: '✨ Rilis v1.6.0 — Leaderboard Beatmap & Server (;lb / ;slb) + Recent List (;rl)',
     hero_title: 'Ubah Perjalanan <span class="bg-gradient-to-r from-rose-400 via-purple-300 to-sky-400 bg-clip-text text-transparent">osu! Kamu</span> Menjadi Visual Menawan',
     hero_desc: 'Bot Discord generasi baru yang dirancang untuk mengubah data gameplay osu! menjadi kartu grafis bertema frosted-glass, dashboard profil portrait, duel 1v1, dan widget mini ringkas.',
     hero_btn_invite: 'Undang ke Discord',
@@ -637,16 +709,16 @@ function openCommandPreview(prefix) {
                     <img src="assets/images/logo.jpg" class="w-4 h-4 rounded-full">
                     <span>Columbina Bot • osu! Companion</span>
                   </div>
-                  <h4 class="font-bold text-white text-sm">🌸 Columbina Bot (v1.4.2)</h4>
-                  <p class="text-xs text-slate-300 leading-relaxed">${isId ? 'Bot Discord visual osu! modern untuk pamer skor estetik, pantau profil skill, dan tanding 1v1.' : 'Modern osu! Discord companion for visual score cards, skill breakdowns, and 1v1 duels.'}</p>
+                  <h4 class="font-bold text-white text-sm">🌸 Columbina Bot (v1.6.0)</h4>
+                  <p class="text-xs text-slate-300 leading-relaxed">${isId ? 'Bot Discord visual osu! modern untuk pamer skor estetik, leaderboard beatmap & server, pantau profil skill, dan tanding 1v1.' : 'Modern osu! Discord companion for visual score cards, beatmap & server leaderboards, skill breakdowns, and 1v1 duels.'}</p>
                   
                   <div class="text-xs space-y-1.5 pt-2 border-t border-white/5">
                     <div class="font-bold text-slate-200">🎮 ${isId ? 'Fitur Utama' : 'Core Features'}</div>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                      • <b>${isId ? 'Cek Skor & PP' : 'Score & PP Check'}</b> (<code>;m</code>, <code>;r</code>)<br>
+                      • <b>${isId ? 'Leaderboard Beatmap & Server' : 'Beatmap & Server Leaderboards'}</b> (<code>;lb</code>, <code>;slb</code>, <code>;slb pp</code>)<br>
+                      • <b>${isId ? 'Cek Skor & Recent List' : 'Score & Recent List'}</b> (<code>;m</code>, <code>;r</code>, <code>;rl</code>)<br>
                       • <b>${isId ? 'Profil Skill' : 'Skill Profile'}</b> (<code>;p</code>)<br>
-                      • <b>${isId ? 'Versus Duel' : 'Versus Duel'}</b> (<code>;vs</code>)<br>
-                      • <b>${isId ? 'Smart Compare' : 'Smart Compare'}</b> (<code>;c</code>)
+                      • <b>${isId ? 'Versus Duel & Compare' : 'Versus Duel & Compare'}</b> (<code>;vs</code>, <code>;c</code>)
                     </p>
                   </div>
 

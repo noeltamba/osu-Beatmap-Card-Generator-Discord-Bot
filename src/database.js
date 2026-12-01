@@ -55,18 +55,57 @@ function getLinkedUser(discordId) {
  * @param {string} discordId 
  * @param {number} osuId 
  * @param {string} osuUsername 
+ * @param {string|null} [guildId]
  * @returns {object}
  */
-function linkUser(discordId, osuId, osuUsername) {
+function linkUser(discordId, osuId, osuUsername, guildId = null) {
+  const id = String(discordId);
+  const existing = usersCache[id] || {};
+  const guilds = Array.isArray(existing.guilds) ? [...existing.guilds] : [];
+  if (guildId && !guilds.includes(String(guildId))) {
+    guilds.push(String(guildId));
+  }
+
   const record = {
-    discordId: String(discordId),
+    ...existing,
+    discordId: id,
     osuId: parseInt(osuId, 10),
     osuUsername: String(osuUsername),
+    guilds,
     linkedAt: new Date().toISOString()
   };
-  usersCache[String(discordId)] = record;
+  usersCache[id] = record;
   saveUsers();
   return record;
+}
+
+/**
+ * Record that a linked Discord user belongs to a specific guild
+ * @param {string} discordId
+ * @param {string} guildId
+ */
+function recordUserGuild(discordId, guildId) {
+  if (!discordId || !guildId) return;
+  const id = String(discordId);
+  const gId = String(guildId);
+  const user = usersCache[id];
+  if (!user || !user.osuId) return;
+
+  if (!Array.isArray(user.guilds)) {
+    user.guilds = [gId];
+    saveUsers();
+  } else if (!user.guilds.includes(gId)) {
+    user.guilds.push(gId);
+    saveUsers();
+  }
+}
+
+/**
+ * Get all linked osu! user records
+ * @returns {Array<object>}
+ */
+function getAllLinkedUsers() {
+  return Object.values(usersCache).filter(u => u && u.osuId != null);
 }
 
 /**
@@ -103,14 +142,23 @@ function setUserLanguage(discordId, language) {
 }
 
 /**
- * Unlink an osu! account from a Discord ID
+ * Unlink an osu! account from a Discord ID (preserves language preference if set)
  * @param {string} discordId 
  * @returns {boolean}
  */
 function unlinkUser(discordId) {
   const id = String(discordId);
-  if (usersCache[id]) {
-    delete usersCache[id];
+  if (usersCache[id] && usersCache[id].osuId != null) {
+    const preservedLang = usersCache[id].language;
+    if (preservedLang) {
+      usersCache[id] = {
+        discordId: id,
+        language: preservedLang,
+        updatedAt: new Date().toISOString()
+      };
+    } else {
+      delete usersCache[id];
+    }
     saveUsers();
     return true;
   }
@@ -119,7 +167,9 @@ function unlinkUser(discordId) {
 
 module.exports = {
   getLinkedUser,
+  getAllLinkedUsers,
   linkUser,
+  recordUserGuild,
   unlinkUser,
   getUserLanguage,
   setUserLanguage
