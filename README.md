@@ -8,13 +8,20 @@
   [![Official Website](https://img.shields.io/badge/Official_Website-Visit_Here-f43f5e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://noeltamba.github.io/osu-Beatmap-Card-Generator-Discord-Bot/)
 
 </div>
-# 🎮 osu! Beatmap Card Generator - Release v1.6.1
+# 🎮 osu! Beatmap Card Generator - Release v1.6.2
 
 A high-performance Discord bot generating visually stunning, frosted-glass score, leaderboard, and beatmap cards. Featuring ultra-fast prefix commands (`;`), accurate osu! API v2 / Lazer score modeling, and stream-ready mini widgets.
 
 ---
 
-### ✨ What's New in v1.6.1?
+### ✨ What's New in v1.6.2?
+
+* **🛠️ Server Leaderboard Duplicate Player Fix (`;slb`, `/leaderboard`, `;servertop`)**:
+  * Fixed an issue where linking the same osu! account (`osuId`) across multiple Discord accounts in the same server caused that player to appear more than once on Server Leaderboards. Added multi-layer `osuId` deduplication across guild member resolution, beatmap score lists, and server PP rankings.
+
+---
+
+### 🌟 Release v1.6.1 Highlights
 
 * **🎯 Lazer Standardized Leaderboard Scoring & `+CL` Classic Badges (`/leaderboard`, `;lb`, `;slb`)**:
   * Beatmap Leaderboards now normalize and rank all scores on the modern **osu!lazer standardized scoring scale** (~1,000,000 base scale, matching modern osu! web) so osu!lazer and osu!stable scores compete seamlessly side-by-side.

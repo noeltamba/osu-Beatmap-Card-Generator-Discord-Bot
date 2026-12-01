@@ -86,7 +86,7 @@ const translations = {
     lb_error: '❌ Failed to generate leaderboard card: {message}',
     servertop_callout_desc: '💡 **Don\'t see your name on the list?** Link your osu! account first with `;link <username>` or `/link` so we can add you to the server leaderboard!',
 
-    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.6.1)',
+    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.6.2)',
     about_embed_desc: 'Modern osu! Discord companion for visual score cards, beatmap & server leaderboards, skill breakdowns, and 1v1 duels.',
     about_field_features_title: '🎮 Core Features',
     about_field_features_desc:
@@ -230,7 +230,7 @@ const translations = {
     lb_error: '❌ Gagal membuat kartu leaderboard: {message}',
     servertop_callout_desc: '💡 **Namamu belum ada di daftar?** Tautkan akun osu! kamu terlebih dahulu dengan `;link <username>` atau `/link` agar kami bisa menambahkanmu ke leaderboard server!',
 
-    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.6.1)',
+    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.6.2)',
     about_embed_desc: 'Bot Discord visual osu! modern untuk pamer skor estetik, leaderboard beatmap & server, pantau profil skill, dan tanding 1v1.',
     about_field_features_title: '🎮 Fitur Utama',
     about_field_features_desc:

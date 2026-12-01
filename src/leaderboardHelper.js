@@ -63,12 +63,30 @@ function invalidateGuildMemberCache(guildId) {
 }
 
 /**
+ * Deduplicate linked Discord records by osuId so multiple Discord accounts
+ * linked to the same osu! player never create duplicate leaderboard entries.
+ */
+function deduplicateLinkedByOsuId(records = []) {
+  const byOsuId = new Map();
+  for (const rec of records) {
+    if (!rec || rec.osuId == null) continue;
+    const osuId = Number(rec.osuId);
+    if (isNaN(osuId) || osuId <= 0) continue;
+    const prev = byOsuId.get(osuId);
+    if (!prev || (rec.linkedAt && (!prev.linkedAt || rec.linkedAt > prev.linkedAt))) {
+      byOsuId.set(osuId, rec);
+    }
+  }
+  return [...byOsuId.values()];
+}
+
+/**
  * Resolve all verified linked osu! users from users.json who are members of `guild`.
  * Uses single-member REST lookups (`guild.members.fetch(discordId)`) with a 15-min TTL cache,
- * requiring zero Privileged Gateway Intents.
+ * requiring zero Privileged Gateway Intents, and deduplicates by osuId.
  *
  * @param {import('discord.js').Guild} guild
- * @returns {Promise<Array<object>>} Linked user records belonging to this guild
+ * @returns {Promise<Array<object>>} Unique osuId linked user records belonging to this guild
  */
 async function resolveGuildLinkedMembers(guild) {
   if (!guild || !guild.id) return [];
@@ -81,7 +99,7 @@ async function resolveGuildLinkedMembers(guild) {
   const cached = guildMemberCache.get(gId);
 
   if (cached && now < cached.expiresAt) {
-    return allLinked.filter(u => cached.discordIds.has(String(u.discordId)));
+    return deduplicateLinkedByOsuId(allLinked.filter(u => cached.discordIds.has(String(u.discordId))));
   }
 
   const verifiedDiscordIds = new Set();
@@ -119,7 +137,7 @@ async function resolveGuildLinkedMembers(guild) {
     discordIds: verifiedDiscordIds
   });
 
-  return allLinked.filter(u => verifiedDiscordIds.has(String(u.discordId)));
+  return deduplicateLinkedByOsuId(allLinked.filter(u => verifiedDiscordIds.has(String(u.discordId))));
 }
 
 /**
@@ -622,7 +640,19 @@ async function fetchBeatmapLeaderboardData({
     await osuApi.enrichLeaderboardScores(filteredScores, beatmap);
   }
 
-  const sortedScores = sortBeatmapScores(filteredScores, opts.sort || 'score', beatmap);
+  const rawSortedScores = sortBeatmapScores(filteredScores, opts.sort || 'score', beatmap);
+
+  // Deduplicate by osu! user ID so one osu! player never appears twice on the leaderboard
+  const seenUserIds = new Set();
+  const sortedScores = [];
+  for (const sc of rawSortedScores) {
+    const uid = Number(sc?.user?.id || sc?.user_id || 0);
+    if (uid > 0) {
+      if (seenUserIds.has(uid)) continue;
+      seenUserIds.add(uid);
+    }
+    sortedScores.push(sc);
+  }
 
   // Assign display rank (1..N within current filtered leaderboard)
   sortedScores.forEach((sc, idx) => {
@@ -739,7 +769,14 @@ async function fetchServerPpLeaderboardData({
   const osuIds = guildMembers.map(m => m.osuId);
   const users = await osuApi.getUsersBulk(osuIds, effectiveMode);
 
-  const sortedUsers = [...users].sort((a, b) => {
+  const uniqueUsersMap = new Map();
+  for (const u of users) {
+    if (u && u.id != null && !uniqueUsersMap.has(Number(u.id))) {
+      uniqueUsersMap.set(Number(u.id), u);
+    }
+  }
+
+  const sortedUsers = [...uniqueUsersMap.values()].sort((a, b) => {
     const sa = a.statistics || {};
     const sb = b.statistics || {};
     if (sortMode === 'acc') {

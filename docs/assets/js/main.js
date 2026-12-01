@@ -342,7 +342,7 @@ const I18N_WEB = {
     nav_commands: 'Commands',
     nav_guide: 'Quick Start',
     nav_invite: 'Add to Discord',
-    hero_pill: '✨ v1.6.1 Released — Lazer Leaderboard Scoring (+CL), Beatmap & Server Leaderboards',
+    hero_pill: '✨ v1.6.2 Released — Lazer Leaderboard Scoring (+CL), Beatmap & Server Leaderboards',
     hero_title: 'Transform Your <span class="bg-gradient-to-r from-rose-400 via-purple-300 to-sky-400 bg-clip-text text-transparent">osu! Journey</span> Into Stunning Visuals',
     hero_desc: 'A next-generation Discord bot crafted to turn raw osu! gameplay metrics into elegant frosted-glass score summaries, portrait profile dashboards, 1v1 showdown duels, and stream-ready mini widgets.',
     hero_btn_invite: 'Add to Discord',
@@ -400,7 +400,7 @@ const I18N_WEB = {
     nav_commands: 'Perintah',
     nav_guide: 'Panduan',
     nav_invite: 'Undang ke Discord',
-    hero_pill: '✨ Rilis v1.6.1 — Skor Leaderboard Mode Lazer (+CL), Leaderboard Beatmap & Server',
+    hero_pill: '✨ Rilis v1.6.2 — Skor Leaderboard Mode Lazer (+CL), Leaderboard Beatmap & Server',
     hero_title: 'Ubah Perjalanan <span class="bg-gradient-to-r from-rose-400 via-purple-300 to-sky-400 bg-clip-text text-transparent">osu! Kamu</span> Menjadi Visual Menawan',
     hero_desc: 'Bot Discord generasi baru yang dirancang untuk mengubah data gameplay osu! menjadi kartu grafis bertema frosted-glass, dashboard profil portrait, duel 1v1, dan widget mini ringkas.',
     hero_btn_invite: 'Undang ke Discord',
@@ -709,7 +709,7 @@ function openCommandPreview(prefix) {
                     <img src="assets/images/logo.jpg" class="w-4 h-4 rounded-full">
                     <span>Columbina Bot • osu! Companion</span>
                   </div>
-                  <h4 class="font-bold text-white text-sm">🌸 Columbina Bot (v1.6.1)</h4>
+                  <h4 class="font-bold text-white text-sm">🌸 Columbina Bot (v1.6.2)</h4>
                   <p class="text-xs text-slate-300 leading-relaxed">${isId ? 'Bot Discord visual osu! modern untuk pamer skor estetik, leaderboard beatmap & server, pantau profil skill, dan tanding 1v1.' : 'Modern osu! Discord companion for visual score cards, beatmap & server leaderboards, skill breakdowns, and 1v1 duels.'}</p>
                   
                   <div class="text-xs space-y-1.5 pt-2 border-t border-white/5">

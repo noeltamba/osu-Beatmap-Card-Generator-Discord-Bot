@@ -738,7 +738,7 @@ function createBeatmapButtons(beatmap, originalInput = null, lang = 'en') {
 
 const STATUS_STATE_FILE = path.join(__dirname, '..', 'data', 'status_state.json');
 const DEFAULT_PRESENCE = ';help | osu! Image Generator ✨';
-const UPDATE_PRESENCE = '✨ v1.6.1 Updated: Lazer Leaderboard Scoring (+CL) & Server Top! | ;help';
+const UPDATE_PRESENCE = '✨ v1.6.2 Updated: Lazer Leaderboard Scoring (+CL) & Server Top! | ;help';
 const UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // 1 minggu (7 hari)
 const MAX_TIMEOUT_MS = 2147483647; // Batas aman 32-bit signed integer untuk setTimeout (~24.8 hari)
 
