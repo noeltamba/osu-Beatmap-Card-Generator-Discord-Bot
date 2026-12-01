@@ -30,7 +30,8 @@ const {
   fetchBeatmapLeaderboardData,
   fetchServerPpLeaderboardData,
   createBeatmapLeaderboardComponents,
-  createServerPpLeaderboardComponents
+  createServerPpLeaderboardComponents,
+  createServerTopCalloutEmbed
 } = require('./leaderboardHelper');
 const { createAboutMessage } = require('./aboutEmbed');
 const {
@@ -831,15 +832,15 @@ async function handlePrefixCommand(message, osuApi) {
           {
             name: isId ? '🌐 Cakupan Leaderboard' : '🌐 Leaderboard Scopes',
             value:
-              '`;lb` / `;glb` — ' + (isId ? 'Top 50 Global + pin skor terbaik kamu (otomatis deteksi map di chat/reply)' : 'Global Top 50 + your pinned PB (auto-detects map from reply/recent chat)') + '\n' +
-              '`;slb` / `;lb server` — ' + (isId ? 'Adu skor beatmap antar member server Discord yang sudah `;link`' : 'Rank linked Discord server members against each other on a beatmap') + '\n' +
+              '`;lb <map>` / `;lb` *(reply)* — ' + (isId ? 'Top 50 Global (skor mode Lazer + `+CL`) & pin skor terbaik kamu' : 'Global Top 50 (Lazer score + `+CL`) & your pinned PB (reply or pass map ID/URL)') + '\n' +
+              '`;slb <map>` / `;slb` *(reply)* — ' + (isId ? 'Adu skor beatmap antar member server Discord yang sudah `;link`' : 'Rank linked Discord server members against each other on a beatmap') + '\n' +
               '`;slb pp` / `;servertop` — ' + (isId ? 'Peringkat Total PP & statistik Bancho seluruh member server Discord' : 'Overall Total PP & Bancho stats ranking across the Discord server'),
             inline: false
           },
           {
             name: isId ? '🛠️ Filter Mods, Combo & Pengurutan' : '🛠️ Mods, Combo & Sorting Options',
             value:
-              '`+HDDT` / `mods=HDDT` — ' + (isId ? 'Filter mod (`+HDDT!` untuk persis, `+NM` untuk NoMod)' : 'Filter mods (`+HDDT!` for exact match, `+NM` for NoMod)') + '\n' +
+              '`+HDDT` / `mods=HDDT` — ' + (isId ? 'Filter mod (`+HDDT!` untuk persis, `+NM` untuk NoMod, `+CL` untuk Stable/Classic)' : 'Filter mods (`+HDDT!` for exact match, `+NM` for NoMod, `+CL` for Stable/Classic)') + '\n' +
               '`fc=true` — ' + (isId ? 'Hanya skor Full Combo' : 'Full Combo plays only') + '\n' +
               '`sort=score|pp|acc|combo|miss` — ' + (isId ? 'Urutan skor pada Beatmap Leaderboard' : 'Sort order on Beatmap Leaderboards') + '\n' +
               '`sort=pp|acc|playcount|playtime` — ' + (isId ? 'Urutan pada `;slb pp` / `;servertop`' : 'Sort order on `;slb pp` / `;servertop`') + '\n' +
@@ -849,8 +850,8 @@ async function handlePrefixCommand(message, osuApi) {
           {
             name: isId ? '💡 Contoh Penggunaan' : '💡 Examples',
             value:
-              '• `;lb` *(reply pesan skor/map apa pun)*\n' +
-              '• `;slb +HDDT sort=pp`\n' +
+              '• `;lb` *(wajib sambil reply pesan skor/map)*\n' +
+              '• `;slb +HDDT sort=pp` *(sambil reply pesan skor/map)*\n' +
               '• `;lb 129891 +HR fc=true`\n' +
               '• `;slb pp` • `;servertop sort=playtime mania`',
             inline: false
@@ -936,16 +937,40 @@ async function handlePrefixCommand(message, osuApi) {
           mode: ppData.mode
         });
 
-        return message.reply({ files: [attachment], components });
+        const calloutEmbed = createServerTopCalloutEmbed(lang);
+        try {
+          return await message.reply({
+            files: [attachment],
+            embeds: [calloutEmbed],
+            components
+          });
+        } catch (embedErr) {
+          if (embedErr.code === 50013 || embedErr.message?.includes('Missing Permissions')) {
+            return await message.reply({
+              content: t(lang, 'servertop_callout_desc'),
+              files: [attachment],
+              components
+            });
+          }
+          throw embedErr;
+        }
       } catch (err) {
         console.error(`Error in ;${cmd} (server_pp):`, err.message);
         return message.reply({ content: t(lang, 'lb_error', { message: err.message }) }).catch(() => { });
       }
     }
 
-    // Case B: Beatmap Leaderboard (Global or Server)
+    // Case B: Beatmap Leaderboard (Global or Server) — strictly requires a reply OR explicit beatmap link/ID
     if (lbOpts.scope === 'server' && !message.guild) {
       return message.reply({ content: t(lang, 'lb_server_only') });
+    }
+
+    const hasReplyRef = Boolean(message.reference && message.reference.messageId);
+    if (!lbOpts.beatmapInput && !hasReplyRef) {
+      if (lbOpts.invalidArg) {
+        return message.reply({ content: t(lang, 'beatmap_invalid_input') });
+      }
+      return message.reply({ content: t(lang, 'lb_no_beatmap') });
     }
 
     try {

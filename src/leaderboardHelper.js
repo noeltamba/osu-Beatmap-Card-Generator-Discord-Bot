@@ -1,7 +1,8 @@
 const {
   ActionRowBuilder,
   ButtonBuilder,
-  ButtonStyle
+  ButtonStyle,
+  EmbedBuilder
 } = require('discord.js');
 
 const {
@@ -14,6 +15,7 @@ const {
   parseBeatmapInput,
   parseMods,
   isFullCombo,
+  calculateLazerScore,
   getCanonicalBeatmapUrl,
   extractBeatmapFromMessage
 } = require('./utils');
@@ -130,6 +132,7 @@ function parseLeaderboardArgs(args = [], defaultScope = 'global') {
   const opts = {
     scope: defaultScope, // 'global' | 'server' | 'server_pp'
     beatmapInput: null,
+    invalidArg: null,
     mods: null,
     modsExact: false,
     fc: null,
@@ -283,6 +286,11 @@ function parseLeaderboardArgs(args = [], defaultScope = 'global') {
         continue;
       }
     }
+
+    // 6. Unrecognized non-option token
+    if (!opts.invalidArg) {
+      opts.invalidArg = token;
+    }
   }
 
   // Ensure sort is valid for final scope
@@ -300,18 +308,20 @@ function parseLeaderboardArgs(args = [], defaultScope = 'global') {
 }
 
 /**
- * Resolve beatmap ID from explicit input, replied message, or last 15 messages in channel.
+ * Resolve beatmap ID strictly from explicit input OR a direct reply message.
+ * Does NOT scan old channel history so bare `;lb` / `;slb` without a reply or ID is rejected.
  */
-async function resolveTargetBeatmapId({ beatmapInput, message, channel, osuApi }) {
+async function resolveTargetBeatmapId({ beatmapInput, message, osuApi }) {
   if (beatmapInput) {
     const parsed = typeof beatmapInput === 'string' ? parseBeatmapInput(beatmapInput) : beatmapInput;
     if (parsed) {
       const resolved = await osuApi.resolveBeatmap(parsed);
       if (resolved?.id) return { beatmapId: resolved.id, beatmap: resolved };
     }
+    return { beatmapId: null, beatmap: null };
   }
 
-  // Check reply target first if triggered from a prefix message
+  // Only check direct reply target if triggered from a prefix message
   if (message && message.reference && message.reference.messageId) {
     const targetMessage = await message.channel?.messages?.fetch(message.reference.messageId).catch(() => null);
     if (targetMessage) {
@@ -320,33 +330,91 @@ async function resolveTargetBeatmapId({ beatmapInput, message, channel, osuApi }
     }
   }
 
-  // Check last 15 messages in channel
-  const targetChannel = channel || message?.channel;
-  if (targetChannel?.messages) {
-    const channelMsgs = await targetChannel.messages.fetch({ limit: 15 }).catch(() => null);
-    if (channelMsgs) {
-      for (const [, m] of channelMsgs) {
-        if (message && m.id === message.id) continue;
-        const bmId = await extractBeatmapFromMessage(m, osuApi);
-        if (bmId) return { beatmapId: bmId, beatmap: null };
-      }
-    }
-  }
-
   return { beatmapId: null, beatmap: null };
 }
 
 /**
- * Check if a score matches the requested mod filter (handling Lazer `CL` Classic mod gracefully).
+ * Determine whether a score was set on osu!stable (or with Classic mod).
+ */
+function isStableScore(score) {
+  if (!score) return false;
+
+  // Explicit Lazer build_id means the score was set on osu!lazer client
+  if (score.build_id != null && Number(score.build_id) > 0) {
+    return false;
+  }
+
+  const rawMods = parseMods(score.mods);
+  if (rawMods.includes('CL')) {
+    return true;
+  }
+
+  // Lazer-exclusive indicators (excluding 'CL')
+  const lazerExclusiveMods = [
+    'DA', 'AC', 'BL', 'MR', 'TP', 'MU', 'NS', 'MG', 'RP',
+    'AT', 'DF', 'WU', 'WD', 'TC', 'BR', 'SG', 'ST', 'RD', 'AL', 'FF'
+  ];
+  const hasLazerExclusiveMod = (score.mods || []).some(m => {
+    const acr = (typeof m === 'string' ? m : m?.acronym || '').toUpperCase();
+    return lazerExclusiveMods.includes(acr) || (typeof m === 'object' && m?.settings != null);
+  });
+  if (hasLazerExclusiveMod) return false;
+
+  const stats = score.statistics || {};
+  if (
+    stats.slider_tail_hit != null ||
+    stats.large_tick_hit != null ||
+    stats.small_tick_hit != null ||
+    stats.legacy_combo_increase != null
+  ) {
+    return false;
+  }
+
+  if (score.legacy_score_id === null && score.id != null) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Get normalized mod acronyms for Leaderboard display (preserving/adding `+CL` for osu!stable scores).
+ */
+function getLeaderboardDisplayMods(score) {
+  if (!score) return [];
+  const rawMods = parseMods(score.mods);
+  if (isStableScore(score) && !rawMods.includes('CL')) {
+    return [...rawMods, 'CL'];
+  }
+  return rawMods;
+}
+
+/**
+ * Get Lazer-mode standardized score (~1,000,000 scale) for Leaderboard display & sorting.
+ */
+function getLeaderboardLazerScore(score, beatmap = null) {
+  if (!score) return 0;
+  const total = Number(score.total_score ?? 0);
+  if (score.total_score != null && total > 0 && total <= 1400000) {
+    return Math.round(total);
+  }
+  const bm = beatmap || score.beatmap || {};
+  const mapMaxCombo = bm.max_combo || bm.count_max_combo || null;
+  const cleanMods = parseMods(score.mods).filter(m => m !== 'CL');
+  return calculateLazerScore(score, mapMaxCombo, cleanMods);
+}
+
+/**
+ * Check if a score matches the requested mod filter (handling `+CL` for Stable scores gracefully).
  */
 function matchesModFilter(score, modsFilter, modsExact = false) {
   if (!modsFilter || modsFilter.length === 0) return true;
 
-  const rawScoreMods = parseMods(score.mods);
+  const fullMods = getLeaderboardDisplayMods(score);
   const filterRequestsCl = modsFilter.includes('CL');
   const effectiveScoreMods = filterRequestsCl
-    ? rawScoreMods
-    : rawScoreMods.filter(m => m !== 'CL');
+    ? fullMods
+    : fullMods.filter(m => m !== 'CL');
 
   if (modsFilter[0] === 'NM') {
     return effectiveScoreMods.length === 0;
@@ -372,36 +440,34 @@ function isScoreEffectiveFc(score, bm = {}) {
   );
 }
 
-function getNumericScoreValue(score) {
-  if (!score) return 0;
-  if (score.legacy_total_score != null && Number(score.legacy_total_score) > 0) {
-    return Number(score.legacy_total_score);
-  }
-  return Number(score.total_score ?? score.score ?? 0);
+function getNumericScoreValue(score, beatmap = null) {
+  return getLeaderboardLazerScore(score, beatmap);
 }
 
-function sortBeatmapScores(scores = [], sortMode = 'score') {
+function sortBeatmapScores(scores = [], sortMode = 'score', beatmap = null) {
   const sorted = [...scores];
   if (sortMode === 'pp') {
-    sorted.sort((a, b) => (Number(b.pp ?? -1) - Number(a.pp ?? -1)) || (getNumericScoreValue(b) - getNumericScoreValue(a)));
+    sorted.sort((a, b) => (Number(b.pp ?? -1) - Number(a.pp ?? -1)) || (getNumericScoreValue(b, beatmap) - getNumericScoreValue(a, beatmap)));
   } else if (sortMode === 'acc') {
-    sorted.sort((a, b) => (Number(b.accuracy || 0) - Number(a.accuracy || 0)) || (getNumericScoreValue(b) - getNumericScoreValue(a)));
+    sorted.sort((a, b) => (Number(b.accuracy || 0) - Number(a.accuracy || 0)) || (getNumericScoreValue(b, beatmap) - getNumericScoreValue(a, beatmap)));
   } else if (sortMode === 'combo') {
-    sorted.sort((a, b) => (Number(b.max_combo || 0) - Number(a.max_combo || 0)) || (getNumericScoreValue(b) - getNumericScoreValue(a)));
+    sorted.sort((a, b) => (Number(b.max_combo || 0) - Number(a.max_combo || 0)) || (getNumericScoreValue(b, beatmap) - getNumericScoreValue(a, beatmap)));
   } else if (sortMode === 'miss') {
     sorted.sort((a, b) => {
       const ma = a.statistics?.miss ?? a.statistics?.count_miss ?? 0;
       const mb = b.statistics?.miss ?? b.statistics?.count_miss ?? 0;
       if (ma !== mb) return ma - mb;
-      return getNumericScoreValue(b) - getNumericScoreValue(a);
+      return getNumericScoreValue(b, beatmap) - getNumericScoreValue(a, beatmap);
     });
   } else {
-    // Default: official score order (preserve Bancho global_position when available and un-resorted)
+    // Default: Lazer standardized score order
     sorted.sort((a, b) => {
+      const diff = getNumericScoreValue(b, beatmap) - getNumericScoreValue(a, beatmap);
+      if (diff !== 0) return diff;
       if (a.global_position != null && b.global_position != null) {
         return a.global_position - b.global_position;
       }
-      return Number(b.total_score ?? b.score ?? 0) - Number(a.total_score ?? a.score ?? 0);
+      return 0;
     });
   }
   return sorted;
@@ -489,7 +555,7 @@ async function fetchBeatmapLeaderboardData({
               if (opts.sort === 'pp' && matching.some(m => m.pp == null)) {
                 await osuApi.enrichLeaderboardScores(matching, beatmap);
               }
-              const bestForUser = sortBeatmapScores(matching, opts.sort || 'score')[0];
+              const bestForUser = sortBeatmapScores(matching, opts.sort || 'score', beatmap)[0];
               if (bestForUser && !bestForUser.user) {
                 bestForUser.user = {
                   id: memberRec.osuId,
@@ -556,7 +622,7 @@ async function fetchBeatmapLeaderboardData({
     await osuApi.enrichLeaderboardScores(filteredScores, beatmap);
   }
 
-  const sortedScores = sortBeatmapScores(filteredScores, opts.sort || 'score');
+  const sortedScores = sortBeatmapScores(filteredScores, opts.sort || 'score', beatmap);
 
   // Assign display rank (1..N within current filtered leaderboard)
   sortedScores.forEach((sc, idx) => {
@@ -595,7 +661,7 @@ async function fetchBeatmapLeaderboardData({
             return true;
           });
           if (myMatching.length > 0) {
-            pbScore = sortBeatmapScores(myMatching, opts.sort || 'score')[0];
+            pbScore = sortBeatmapScores(myMatching, opts.sort || 'score', beatmap)[0];
           }
         } else {
           pbScore = await osuApi.getUserBeatmapScore(beatmap.id, callerOsuId, effectiveMode);
@@ -923,12 +989,24 @@ function createServerPpLeaderboardComponents({
   return [row];
 }
 
+/**
+ * Build compact Discord Embed callout inviting unlinked server members to link their osu! account.
+ */
+function createServerTopCalloutEmbed(lang = 'en') {
+  return new EmbedBuilder()
+    .setColor('#fbbf24')
+    .setDescription(t(lang, 'servertop_callout_desc'));
+}
+
 module.exports = {
   PAGE_SIZE,
   invalidateGuildMemberCache,
   resolveGuildLinkedMembers,
   parseLeaderboardArgs,
   resolveTargetBeatmapId,
+  isStableScore,
+  getLeaderboardDisplayMods,
+  getLeaderboardLazerScore,
   matchesModFilter,
   formatLeaderboardFilterTags,
   fetchBeatmapLeaderboardData,
@@ -938,5 +1016,6 @@ module.exports = {
   createBeatmapLeaderboardComponents,
   encodeServerPpCustomId,
   decodeServerPpCustomId,
-  createServerPpLeaderboardComponents
+  createServerPpLeaderboardComponents,
+  createServerTopCalloutEmbed
 };

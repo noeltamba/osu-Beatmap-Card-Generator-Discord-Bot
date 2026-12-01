@@ -6,10 +6,13 @@ const {
   getStarRatingColor,
   getLazerModStyle,
   getStatusBadge,
-  parseMods,
   calculateModdedStats,
   isFullCombo
 } = require('./utils');
+const {
+  getLeaderboardDisplayMods,
+  getLeaderboardLazerScore
+} = require('./leaderboardHelper');
 
 // Register Torus Font family
 const fontsDir = path.join(__dirname, '..', 'assets', 'fonts');
@@ -99,13 +102,9 @@ function getPodiumStyle(rank) {
   return null;
 }
 
-function formatDisplayScore(score) {
+function formatDisplayScore(score, beatmap = null) {
   if (!score) return '0';
-  if (score.legacy_total_score != null && Number(score.legacy_total_score) > 0) {
-    return Math.round(Number(score.legacy_total_score)).toLocaleString();
-  }
-  const raw = Number(score.total_score ?? score.score ?? 0);
-  return Math.round(raw).toLocaleString();
+  return getLeaderboardLazerScore(score, beatmap).toLocaleString();
 }
 
 function drawFrostedCardBase(ctx, bgImage, width, height, contentX, contentY, contentW, contentH, contentRadius) {
@@ -339,25 +338,23 @@ function drawBeatmapLeaderboardRow(ctx, {
     ctx.fillText(youText, youX + (youW / 2), youY + 11.5);
   }
 
-  // 4. Score Column
-  const scoreStr = formatDisplayScore(score);
+  // 4. Score Column (Lazer Standardized Mode)
+  const scoreStr = formatDisplayScore(score, bm);
   ctx.textAlign = 'right';
   ctx.font = `600 13px ${FONT_STACK}`;
   ctx.fillStyle = '#e2e8f0';
   ctx.fillText(scoreStr, cols.scoreX, rowY + 29);
 
-  // 5. Mods Column (Lazer style pills)
-  const rawMods = parseMods(score.mods);
-  const displayMods = rawMods.length > 1 ? rawMods.filter(m => m !== 'CL') : rawMods;
-  const cleanDisplayMods = displayMods.length === 1 && displayMods[0] === 'CL' ? [] : displayMods;
+  // 5. Mods Column (Lazer style pills — includes +CL if achieved on osu!stable)
+  const cleanDisplayMods = getLeaderboardDisplayMods(score);
 
   if (cleanDisplayMods.length > 0) {
     ctx.font = `bold 10px ${FONT_STACK}`;
     const badgeH = 18;
     const badgeGap = 3;
-    const shownMods = cleanDisplayMods.slice(0, 4);
-    if (cleanDisplayMods.length > 4) {
-      shownMods.push(`+${cleanDisplayMods.length - 4}`);
+    const shownMods = cleanDisplayMods.slice(0, 5);
+    if (cleanDisplayMods.length > 5) {
+      shownMods.push(`+${cleanDisplayMods.length - 5}`);
     }
 
     const badgeList = shownMods.map(m => {
@@ -701,10 +698,10 @@ async function generateBeatmapLeaderboardCard(beatmap, scores = [], options = {}
     rankX: tableX + 26,
     gradeX: tableX + 70,
     playerX: tableX + 106,
-    scoreX: tableX + 505,
-    modsX: tableX + 605,
-    accX: tableX + 712,
-    comboX: tableX + 820,
+    scoreX: tableX + 490,
+    modsX: tableX + 600,
+    accX: tableX + 716,
+    comboX: tableX + 822,
     ppX: tableX + 968,
     timeX: tableX + tableW - 12
   };

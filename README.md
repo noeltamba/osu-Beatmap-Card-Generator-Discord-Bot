@@ -8,13 +8,25 @@
   [![Official Website](https://img.shields.io/badge/Official_Website-Visit_Here-f43f5e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://noeltamba.github.io/osu-Beatmap-Card-Generator-Discord-Bot/)
 
 </div>
-# 🎮 osu! Beatmap Card Generator - Release v1.6.0
+# 🎮 osu! Beatmap Card Generator - Release v1.6.1
 
-A high-performance Discord bot generating visually stunning, frosted-glass score, leaderboard, and beatmap cards. Featuring ultra-fast prefix commands (`;`), accurate osu! API v2 score modeling, and stream-ready mini widgets.
+A high-performance Discord bot generating visually stunning, frosted-glass score, leaderboard, and beatmap cards. Featuring ultra-fast prefix commands (`;`), accurate osu! API v2 / Lazer score modeling, and stream-ready mini widgets.
 
 ---
 
-### ✨ What's New in v1.6.0?
+### ✨ What's New in v1.6.1?
+
+* **🎯 Lazer Standardized Leaderboard Scoring & `+CL` Classic Badges (`/leaderboard`, `;lb`, `;slb`)**:
+  * Beatmap Leaderboards now normalize and rank all scores on the modern **osu!lazer standardized scoring scale** (~1,000,000 base scale, matching modern osu! web) so osu!lazer and osu!stable scores compete seamlessly side-by-side.
+  * **Automatic `+CL` Mod Pill**: Scores achieved on **osu!stable** automatically display the Lazer-styled **`CL`** (*Classic*) mod pill alongside active mods (e.g. `HD HR CL`, or `CL` on Stable NoMod plays).
+* **🛡️ Strict Beatmap Reply / ID Validation (`;lb`, `;slb`, `/leaderboard`)**:
+  * `;lb` and `;slb` now strictly require **either** replying directly to a score/beatmap message **or** passing an explicit beatmap URL/ID (preventing accidental lookups from older unrelated chat messages), and `/leaderboard` enforces `beatmap` as a required parameter.
+* **💡 Community Onboarding Callout Embed (`/servertop`, `;servertop`, `;slb pp`)**:
+  * Pairs the full-width `1180px` Server Performance Leaderboard card with a sleek bilingual Discord Embed banner reminding unlinked community members in chat how to join the server leaderboard via `;link <username>` or `/link`.
+
+---
+
+### 🌟 Release v1.6.0 Highlights
 
 * **🏆 Beatmap Global & Discord Server Leaderboards (`/leaderboard`, `;lb`, `;slb`)**:
   * **Dual-Scope Frosted-Glass Leaderboards (`1180px`)**: View the official **Global Top 50** (`;lb`) or compete directly against **verified linked Discord Server members** (`;slb` / `;lb server`) on any beatmap!
@@ -158,8 +170,8 @@ A high-performance Discord bot generating visually stunning, frosted-glass score
 
 | Command | Arguments | Description |
 | :--- | :--- | :--- |
-| **`/leaderboard`** *(New!)* | `[beatmap]`, `[scope]`, `[mods]`, `[sort]`, `[fc]`, `[mode]` | Displays a Global Top 50 or Discord Server beatmap leaderboard card with pinned PB and interactive toggle/pagination buttons. |
-| **`/servertop`** *(New!)* | `[sort]`, `[mode]` | Displays a Discord Server Overall PP & Bancho stats leaderboard card for linked server members. |
+| **`/leaderboard`** *(Updated!)* | `beatmap`, `[scope]`, `[mods]`, `[sort]`, `[fc]`, `[mode]` | Displays a Lazer-scored Global Top 50 or Discord Server beatmap leaderboard card with `+CL` badges, pinned PB, and toggle/pagination buttons. |
+| **`/servertop`** *(Updated!)* | `[sort]`, `[mode]` | Displays a Discord Server Overall PP & Bancho stats leaderboard card with an onboarding callout embed. |
 | **`/recentlist`** | `[player]`, `[count]`, `[pass]`, `[fc]`, `[choke]`, `[ranked]`, `[sort]`, `[mods]`, `[grade]`, `[mode]` | Displays a visual recent plays list card (up to 15 plays) with flexible filtering and sorting. |
 | **`/versus`** | `player2`, `[player1]`, `[beatmap]` | Displays a split-screen head-to-head versus card comparing scores on a beatmap or profiles. |
 | **`/profile`** | `[player]` | Displays a modern visual profile card with skill breakdown and Bancho stats. |

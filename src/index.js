@@ -42,7 +42,8 @@ const {
   decodeBeatmapLbCustomId,
   createBeatmapLeaderboardComponents,
   decodeServerPpCustomId,
-  createServerPpLeaderboardComponents
+  createServerPpLeaderboardComponents,
+  createServerTopCalloutEmbed
 } = require('./leaderboardHelper');
 const { createAboutMessage } = require('./aboutEmbed');
 const { handlePrefixCommand } = require('./prefixHandler');
@@ -565,11 +566,11 @@ const leaderboardCommand = new SlashCommandBuilder()
   .addStringOption(option =>
     option
       .setName('beatmap')
-      .setDescription('Beatmap link or ID (optional — auto-detects recent beatmap in chat if omitted)')
+      .setDescription('osu! beatmap link (e.g. https://osu.ppy.sh/b/12345) or Beatmap ID')
       .setDescriptionLocalizations({
-        id: 'Link atau ID beatmap (opsional — otomatis mendeteksi beatmap terbaru di chat jika kosong)'
+        id: 'Link beatmap osu! (cth: https://osu.ppy.sh/b/12345) atau Beatmap ID'
       })
-      .setRequired(false)
+      .setRequired(true)
   )
   .addStringOption(option =>
     option
@@ -737,7 +738,7 @@ function createBeatmapButtons(beatmap, originalInput = null, lang = 'en') {
 
 const STATUS_STATE_FILE = path.join(__dirname, '..', 'data', 'status_state.json');
 const DEFAULT_PRESENCE = ';help | osu! Image Generator ✨';
-const UPDATE_PRESENCE = '✨ v1.6.0 Updated: Beatmap & Server Leaderboards (;lb / ;slb)! | ;help';
+const UPDATE_PRESENCE = '✨ v1.6.1 Updated: Lazer Leaderboard Scoring (+CL) & Server Top! | ;help';
 const UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // 1 minggu (7 hari)
 const MAX_TIMEOUT_MS = 2147483647; // Batas aman 32-bit signed integer untuk setTimeout (~24.8 hari)
 
@@ -949,6 +950,7 @@ client.on(Events.InteractionCreate, async interaction => {
         return interaction.editReply({
           content: '',
           files: [attachment],
+          embeds: [],
           components
         });
       } catch (err) {
@@ -1010,6 +1012,7 @@ client.on(Events.InteractionCreate, async interaction => {
         return interaction.editReply({
           content: '',
           files: [attachment],
+          embeds: [createServerTopCalloutEmbed(btnLang)],
           components
         });
       } catch (err) {
@@ -1773,6 +1776,14 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     const rawBeatmap = interaction.options.getString('beatmap');
+    const parsedBeatmap = parseBeatmapInput(rawBeatmap);
+    if (!parsedBeatmap) {
+      return interaction.reply({
+        content: t(lang, 'beatmap_invalid_input'),
+        ephemeral: true
+      });
+    }
+
     const rawMods = interaction.options.getString('mods');
     const sort = interaction.options.getString('sort') || 'score';
     const fc = interaction.options.getBoolean('fc');
@@ -1793,8 +1804,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
     try {
       const { beatmapId, beatmap: preloadedBm } = await resolveTargetBeatmapId({
-        beatmapInput: rawBeatmap,
-        channel: interaction.channel,
+        beatmapInput: parsedBeatmap,
         osuApi
       });
 
@@ -1919,6 +1929,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       return interaction.editReply({
         files: [attachment],
+        embeds: [createServerTopCalloutEmbed(lang)],
         components
       });
     } catch (err) {

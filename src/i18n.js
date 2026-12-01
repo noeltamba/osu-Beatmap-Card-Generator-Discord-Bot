@@ -80,12 +80,13 @@ const translations = {
     versus_neither_scores: 'ℹ️ Neither **{p1}** nor **{p2}** have a recorded score on **{beatmap}**.',
     versus_error: '❌ Failed to generate versus comparison: {message}',
 
-    lb_no_beatmap: '❌ Could not find an osu! beatmap! Reply to a message containing a score/beatmap, or specify a beatmap link/ID (e.g. `;lb 129891`).',
+    lb_no_beatmap: '❌ Invalid leaderboard usage! Please **reply** to a beatmap/score message or specify a valid beatmap link/ID (e.g. `;lb 129891` or `;slb 129891`).',
     lb_server_only: '❌ Server Leaderboards can only be used inside a Discord server!',
     lb_server_no_linked: 'ℹ️ No members in this Discord server have linked an osu! account yet! Type `;link <username>` or `/link` to appear on the server leaderboard.',
     lb_error: '❌ Failed to generate leaderboard card: {message}',
+    servertop_callout_desc: '💡 **Don\'t see your name on the list?** Link your osu! account first with `;link <username>` or `/link` so we can add you to the server leaderboard!',
 
-    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.6.0)',
+    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.6.1)',
     about_embed_desc: 'Modern osu! Discord companion for visual score cards, beatmap & server leaderboards, skill breakdowns, and 1v1 duels.',
     about_field_features_title: '🎮 Core Features',
     about_field_features_desc:
@@ -223,12 +224,13 @@ const translations = {
     versus_neither_scores: 'ℹ️ Baik **{p1}** maupun **{p2}** belum memiliki skor di beatmap **{beatmap}**.',
     versus_error: '❌ Gagal membuat perbandingan versus: {message}',
 
-    lb_no_beatmap: '❌ Tidak dapat menemukan beatmap osu! Harap reply pesan yang memuat skor/beatmap, atau masukkan link/ID beatmap (cth: `;lb 129891`).',
+    lb_no_beatmap: '❌ Penggunaan perintah tidak valid! Harap **reply** pesan skor/beatmap atau masukkan link/ID beatmap yang sah (cth: `;lb 129891` atau `;slb 129891`).',
     lb_server_only: '❌ Leaderboard Server hanya dapat digunakan di dalam server Discord!',
     lb_server_no_linked: 'ℹ️ Belum ada member di server Discord ini yang menautkan akun osu! Ketik `;link <username>` atau `/link` agar masuk ke papan peringkat server.',
     lb_error: '❌ Gagal membuat kartu leaderboard: {message}',
+    servertop_callout_desc: '💡 **Namamu belum ada di daftar?** Tautkan akun osu! kamu terlebih dahulu dengan `;link <username>` atau `/link` agar kami bisa menambahkanmu ke leaderboard server!',
 
-    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.6.0)',
+    about_embed_title: '<a:yuri:1572540573322322041> Columbina Bot (v1.6.1)',
     about_embed_desc: 'Bot Discord visual osu! modern untuk pamer skor estetik, leaderboard beatmap & server, pantau profil skill, dan tanding 1v1.',
     about_field_features_title: '🎮 Fitur Utama',
     about_field_features_desc:
