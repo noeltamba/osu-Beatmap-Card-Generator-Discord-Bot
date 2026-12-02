@@ -33,7 +33,15 @@ const {
   createServerPpLeaderboardComponents,
   createServerTopCalloutEmbed
 } = require('./leaderboardHelper');
-const { createAboutMessage } = require('./aboutEmbed');
+const { createAboutMessage, createAboutPlainText, getBrandAuthor } = require('./aboutEmbed');
+const {
+  createHelpMessage,
+  createHelpPlainText,
+  createLbHelpMessage,
+  createLbHelpPlainText,
+  createRlHelpMessage,
+  createRlHelpPlainText
+} = require('./helpEmbeds');
 const {
   getLinkedUser,
   linkUser,
@@ -51,7 +59,7 @@ const {
   extractBeatmapFromMessage,
   extractBeatmapAndPlayerFromMessage
 } = require('./utils');
-const { t } = require('./i18n');
+const { t, formatError } = require('./i18n');
 
 function createScoreButtons(score, originalInput = null, lang = 'en') {
   const row = new ActionRowBuilder();
@@ -246,7 +254,7 @@ async function handlePrefixCommand(message, osuApi) {
       return message.reply({ files: [attachment], components: [row] });
     } catch (err) {
       console.error(`Error in ;${cmd}:`, err.message);
-      return message.reply({ content: t(lang, 'recent_error', { message: err.message }) }).catch(() => { });
+      return message.reply({ content: t(lang, 'recent_error', { message: formatError(lang, err) }) }).catch(() => { });
     }
   }
 
@@ -274,7 +282,7 @@ async function handlePrefixCommand(message, osuApi) {
       return message.reply({ files: [attachment], components: [row] });
     } catch (err) {
       console.error(`Error in ;${cmd}:`, err.message);
-      return message.reply({ content: t(lang, 'recent_error', { message: err.message }) }).catch(() => { });
+      return message.reply({ content: t(lang, 'recent_error', { message: formatError(lang, err) }) }).catch(() => { });
     }
   }
 
@@ -282,84 +290,11 @@ async function handlePrefixCommand(message, osuApi) {
   if (['rl', 'recentlist', 'rslist'].includes(cmd)) {
     // Subcommand: ;rl help / ;rl -h / ;rl ?
     if (args.length === 1 && ['help', 'h', '-h', '--help', '?'].includes(args[0].toLowerCase())) {
-      const isId = lang === 'id';
-      const rlHelpEmbed = new EmbedBuilder()
-        .setColor('#38bdf8')
-        .setTitle(isId ? '📋 Panduan Perintah `;rl` (Recent List)' : '📋 `;rl` (Recent List) Command Guide')
-        .setDescription(
-          isId
-            ? 'Menampilkan daftar hingga **15 skor terbaru** dalam bentuk kartu visual modern.\nSemua opsi di bawah dapat **dikombinasikan bebas** dalam urutan apa pun!\n\n**Format Dasar:** `;rl [player] [jumlah 1-15] [opsi=nilai ...]`'
-            : 'Displays up to **15 recent plays** in a sleek visual card.\nAll options below can be **freely combined** in any order!\n\n**Base Format:** `;rl [player] [count 1-15] [option=value ...]`'
-        )
-        .addFields(
-          {
-            name: isId ? '🎯 Filter Status Skor & Combo' : '🎯 Score & Combo Filters',
-            value:
-              '`pass=true` / `pass=false` — ' + (isId ? 'Hanya skor lulus / hanya gagal' : 'Passed plays only / failed only') + '\n' +
-              '`fail=true` — ' + (isId ? 'Hanya skor gagal (`F`)' : 'Failed plays (`F`) only') + '\n' +
-              '`fc=true` — ' + (isId ? 'Hanya skor Full Combo' : 'Full Combo plays only') + '\n' +
-              '`choke=true` — ' + (isId ? 'Hanya skor nyaris FC (miss sedikit / sliderbreak)' : 'Choke plays only (low miss / sliderbreak)'),
-            inline: false
-          },
-          {
-            name: isId ? '🔃 Pengurutan (`sort=`)' : '🔃 Sorting (`sort=`)',
-            value:
-              '`sort=pp` — ' + (isId ? 'PP tertinggi di sesi ini' : 'Highest PP in session') + '\n' +
-              '`sort=acc` — ' + (isId ? 'Akurasi tertinggi' : 'Highest accuracy') + '\n' +
-              '`sort=sr` — ' + (isId ? 'Star Rating tertinggi' : 'Highest Star Rating') + '\n' +
-              '`sort=combo` | `sort=score` | `sort=miss`',
-            inline: false
-          },
-          {
-            name: isId ? '🛠️ Filter Mods, Beatmap, Grade & Mode' : '🛠️ Mods, Beatmap, Grade & Mode',
-            value:
-              '`mods=HDDT` / `+HDDT` — ' + (isId ? 'Mengandung mod tersebut (`!`: harus persis, cth `+HDDT!`)' : 'Includes mods (`!`: exact match, e.g. `+HDDT!`)') + '\n' +
-              '`mods=NM` / `+NM` — ' + (isId ? 'Khusus NoMod' : 'NoMod only') + '\n' +
-              '`ranked=true` / `ranked=false` — ' + (isId ? 'Khusus map Ranked / Unranked' : 'Ranked / Unranked maps only') + '\n' +
-              '`status=loved` — ' + (isId ? 'Status spesifik (`ranked`, `loved`, `qualified`, `graveyard`)' : 'Specific map status (`ranked`, `loved`, `qualified`, `graveyard`)') + '\n' +
-              '`grade=S` / `min_grade=A` — ' + (isId ? 'Filter grade spesifik atau minimal grade' : 'Specific grade or minimum grade (`SS`, `S`, `A`, `B`, `C`, `D`, `F`)') + '\n' +
-              '`mode=osu` — ' + (isId ? 'Pilih mode (`osu`, `taiko`, `catch`, `mania`)' : 'Game mode (`osu`, `taiko`, `catch`, `mania`)'),
-            inline: false
-          },
-          {
-            name: isId ? '💡 Contoh Kombinasi' : '💡 Combo Examples',
-            value:
-              '• `;rl pass=true`\n' +
-              '• `;rl fc=true ranked=true`\n' +
-              '• `;rl mrekk pass=true sort=pp +HDDT`\n' +
-              '• `;rl WhiteCat choke=true 10`\n' +
-              '• `;rl mode=mania min_grade=S`',
-            inline: false
-          }
-        )
-        .setFooter({
-          text: isId
-            ? 'Tip: Gunakan /recentlist jika ingin memakai menu slash command!'
-            : 'Tip: You can also use /recentlist via Discord slash commands!'
-        });
-
       try {
-        return await message.reply({ embeds: [rlHelpEmbed] });
+        return await message.reply(createRlHelpMessage(lang));
       } catch (err) {
         if (err.code === 50013 || err.message?.includes('Missing Permissions')) {
-          const plainRlHelp = isId
-            ? `📋 **Panduan \`;rl\` (Recent List - Maks 15 Skor)**\n` +
-              `Format: \`;rl [player] [1-15] [opsi...]\`\n\n` +
-              `• **Filter Skor:** \`pass=true\`, \`fail=true\`, \`fc=true\`, \`choke=true\`\n` +
-              `• **Urutan:** \`sort=pp\`, \`sort=acc\`, \`sort=sr\`, \`sort=combo\`, \`sort=miss\`\n` +
-              `• **Mods:** \`mods=HDDT\` / \`+HDDT\`, \`+HDDT!\` (persis), \`+NM\`\n` +
-              `• **Map & Grade:** \`ranked=true\`, \`status=loved\`, \`grade=S\`, \`min_grade=A\`\n` +
-              `• **Mode:** \`mode=osu\`, \`mode=taiko\`, \`mode=catch\`, \`mode=mania\`\n\n` +
-              `💡 *Contoh: \`;rl mrekk pass=true sort=pp +HDDT\`*`
-            : `📋 **\`;rl\` Guide (Recent List - Up to 15 Plays)**\n` +
-              `Format: \`;rl [player] [1-15] [options...]\`\n\n` +
-              `• **Score Filters:** \`pass=true\`, \`fail=true\`, \`fc=true\`, \`choke=true\`\n` +
-              `• **Sorting:** \`sort=pp\`, \`sort=acc\`, \`sort=sr\`, \`sort=combo\`, \`sort=miss\`\n` +
-              `• **Mods:** \`mods=HDDT\` / \`+HDDT\`, \`+HDDT!\` (exact), \`+NM\`\n` +
-              `• **Map & Grade:** \`ranked=true\`, \`status=loved\`, \`grade=S\`, \`min_grade=A\`\n` +
-              `• **Mode:** \`mode=osu\`, \`mode=taiko\`, \`mode=catch\`, \`mode=mania\`\n\n` +
-              `💡 *Example: \`;rl mrekk pass=true sort=pp +HDDT\`*`;
-          return await message.reply({ content: plainRlHelp }).catch(() => { });
+          return await message.reply({ content: createRlHelpPlainText(lang) }).catch(() => { });
         }
         throw err;
       }
@@ -407,7 +342,7 @@ async function handlePrefixCommand(message, osuApi) {
       return message.reply({ files: [attachment], components: [row] });
     } catch (err) {
       console.error(`Error in ;${cmd}:`, err.message);
-      return message.reply({ content: t(lang, 'recent_error', { message: err.message }) }).catch(() => { });
+      return message.reply({ content: t(lang, 'recent_error', { message: formatError(lang, err) }) }).catch(() => { });
     }
   }
 
@@ -465,7 +400,7 @@ async function handlePrefixCommand(message, osuApi) {
       return message.reply({ files: [attachment], components: [row] });
     } catch (err) {
       console.error(`Error in ;${cmd}:`, err.message);
-      return message.reply({ content: t(lang, 'top_error', { message: err.message }) }).catch(() => { });
+      return message.reply({ content: t(lang, 'top_error', { message: formatError(lang, err) }) }).catch(() => { });
     }
   }
 
@@ -491,7 +426,7 @@ async function handlePrefixCommand(message, osuApi) {
       return message.reply({ files: [attachment], components: [row] });
     } catch (err) {
       console.error(`Error in ;${cmd}:`, err.message);
-      return message.reply({ content: t(lang, 'scorecard_error', { message: err.message }) }).catch(() => { });
+      return message.reply({ content: t(lang, 'scorecard_error', { message: formatError(lang, err) }) }).catch(() => { });
     }
   }
 
@@ -520,7 +455,7 @@ async function handlePrefixCommand(message, osuApi) {
       return message.reply({ files: [attachment], components: [row] });
     } catch (err) {
       console.error(`Error in ;${cmd}:`, err.message);
-      return message.reply({ content: t(lang, 'profile_error', { message: err.message }) }).catch(() => { });
+      return message.reply({ content: t(lang, 'profile_error', { message: formatError(lang, err) }) }).catch(() => { });
     }
   }
 
@@ -619,7 +554,7 @@ async function handlePrefixCommand(message, osuApi) {
       return message.reply({ files: [attachment], components: [row] });
     } catch (err) {
       console.error(`Error in ;${cmd}:`, err.message);
-      return message.reply({ content: t(lang, 'compare_error', { message: err.message }) }).catch(() => { });
+      return message.reply({ content: t(lang, 'compare_error', { message: formatError(lang, err) }) }).catch(() => { });
     }
   }
 
@@ -693,7 +628,7 @@ async function handlePrefixCommand(message, osuApi) {
       if (beatmapId) {
         const bm = await osuApi.getBeatmap(beatmapId).catch(() => null);
         if (!bm) {
-          return message.reply({ content: t(lang, 'beatmap_error', { message: 'Beatmap not found' }) });
+          return message.reply({ content: t(lang, 'beatmap_error', { message: t(lang, 'beatmap_not_found') }) });
         }
 
         const [sc1, sc2] = await Promise.all([
@@ -750,7 +685,7 @@ async function handlePrefixCommand(message, osuApi) {
       return message.reply({ files: [attachment] });
     } catch (err) {
       console.error(`Error in ;${cmd}:`, err.message);
-      return message.reply({ content: t(lang, 'versus_error', { message: err.message }) }).catch(() => { });
+      return message.reply({ content: t(lang, 'versus_error', { message: formatError(lang, err) }) }).catch(() => { });
     }
   }
 
@@ -781,14 +716,14 @@ async function handlePrefixCommand(message, osuApi) {
       return message.reply({ files: [attachment], components: [row] });
     } catch (err) {
       console.error(`Error in ;${cmd}:`, err.message);
-      return message.reply({ content: t(lang, 'beatmap_error', { message: err.message }) }).catch(() => { });
+      return message.reply({ content: t(lang, 'beatmap_error', { message: formatError(lang, err) }) }).catch(() => { });
     }
   }
 
   // 6. Link Account: ;link <username>
   if (cmd === 'link') {
     if (args.length === 0) {
-      return message.reply({ content: lang === 'id' ? 'ℹ️ Masukkan username osu! kamu: `;link <username>`' : 'ℹ️ Please specify your osu! username: `;link <username>`' });
+      return message.reply({ content: t(lang, 'link_missing_username') });
     }
     const username = args.join(' ');
     try {
@@ -796,10 +731,12 @@ async function handlePrefixCommand(message, osuApi) {
       const user = await osuApi.getUser(username);
       linkUser(message.author.id, user.id, user.username, message.guildId);
       if (message.guildId) invalidateGuildMemberCache(message.guildId);
-      const rankStr = user.statistics?.global_rank ? ` (Rank: #${user.statistics.global_rank.toLocaleString()})` : '';
+      const rankStr = user.statistics?.global_rank
+        ? t(lang, 'link_rank_suffix', { rank: user.statistics.global_rank.toLocaleString() })
+        : '';
       return message.reply({ content: t(lang, 'link_success', { username: user.username, rank: rankStr }) });
     } catch (err) {
-      return message.reply({ content: t(lang, 'link_error', { message: err.message }) }).catch(() => { });
+      return message.reply({ content: t(lang, 'link_error', { message: formatError(lang, err) }) }).catch(() => { });
     }
   }
 
@@ -812,73 +749,16 @@ async function handlePrefixCommand(message, osuApi) {
 
   // 8b. Beatmap & Server Leaderboards: ;lb, ;glb, ;leaderboard, ;slb, ;serverlb, ;servertop, ;stop
   if (['lb', 'glb', 'leaderboard', 'slb', 'serverlb', 'servertop', 'stop'].includes(cmd)) {
-    const isId = lang === 'id';
-
-    // Interactive Help Guide (;lb help / ;slb help)
-    if (args.length === 1 && ['help', 'h', '-h', '--help', '?'].includes(args[0].toLowerCase())) {
-      const lbHelpEmbed = new EmbedBuilder()
-        .setColor('#38bdf8')
-        .setTitle(isId ? '🏆 Panduan Perintah Leaderboard (`;lb` & `;slb`)' : '🏆 Leaderboard Commands Guide (`;lb` & `;slb`)')
-        .setDescription(
-          isId
-            ? 'Tampilkan kartu visual **Leaderboard Beatmap (Global / Server)** atau **Leaderboard Total PP Server Discord** lengkap dengan filter mod, pengurutan, dan tombol interaktif!\n\n' +
-              '**Format Beatmap:** `;lb [beatmap] [opsi...]` *(Global)* • `;slb [beatmap] [opsi...]` *(Server)*\n' +
-              '**Format Server PP:** `;slb pp [opsi...]` atau `;servertop [opsi...]`'
-            : 'Display frosted-glass **Beatmap Leaderboards (Global / Server)** or **Discord Server Overall PP Leaderboards** with mod filters, custom sorting, and interactive buttons!\n\n' +
-              '**Beatmap Format:** `;lb [beatmap] [options...]` *(Global)* • `;slb [beatmap] [options...]` *(Server)*\n' +
-              '**Server PP Format:** `;slb pp [options...]` or `;servertop [options...]`'
-        )
-        .addFields(
-          {
-            name: isId ? '🌐 Cakupan Leaderboard' : '🌐 Leaderboard Scopes',
-            value:
-              '`;lb <map>` / `;lb` *(reply)* — ' + (isId ? 'Top 50 Global (skor mode Lazer + `+CL`) & pin skor terbaik kamu' : 'Global Top 50 (Lazer score + `+CL`) & your pinned PB (reply or pass map ID/URL)') + '\n' +
-              '`;slb <map>` / `;slb` *(reply)* — ' + (isId ? 'Adu skor beatmap antar member server Discord yang sudah `;link`' : 'Rank linked Discord server members against each other on a beatmap') + '\n' +
-              '`;slb pp` / `;servertop` — ' + (isId ? 'Peringkat Total PP & statistik Bancho seluruh member server Discord' : 'Overall Total PP & Bancho stats ranking across the Discord server'),
-            inline: false
-          },
-          {
-            name: isId ? '🛠️ Filter Mods, Combo & Pengurutan' : '🛠️ Mods, Combo & Sorting Options',
-            value:
-              '`+HDDT` / `mods=HDDT` — ' + (isId ? 'Filter mod (`+HDDT!` untuk persis, `+NM` untuk NoMod, `+CL` untuk Stable/Classic)' : 'Filter mods (`+HDDT!` for exact match, `+NM` for NoMod, `+CL` for Stable/Classic)') + '\n' +
-              '`fc=true` — ' + (isId ? 'Hanya skor Full Combo' : 'Full Combo plays only') + '\n' +
-              '`sort=score|pp|acc|combo|miss` — ' + (isId ? 'Urutan skor pada Beatmap Leaderboard' : 'Sort order on Beatmap Leaderboards') + '\n' +
-              '`sort=pp|acc|playcount|playtime` — ' + (isId ? 'Urutan pada `;slb pp` / `;servertop`' : 'Sort order on `;slb pp` / `;servertop`') + '\n' +
-              '`mode=osu|taiko|catch|mania` • `page=1..N`',
-            inline: false
-          },
-          {
-            name: isId ? '💡 Contoh Penggunaan' : '💡 Examples',
-            value:
-              '• `;lb` *(wajib sambil reply pesan skor/map)*\n' +
-              '• `;slb +HDDT sort=pp` *(sambil reply pesan skor/map)*\n' +
-              '• `;lb 129891 +HR fc=true`\n' +
-              '• `;slb pp` • `;servertop sort=playtime mania`',
-            inline: false
-          }
-        )
-        .setFooter({
-          text: isId
-            ? 'Tip: Gunakan tombol 🌐 Global / 🏠 Server di bawah kartu untuk berpindah tampilan secara instan!'
-            : 'Tip: Click the 🌐 Global / 🏠 Server button below any beatmap leaderboard card to switch views instantly!'
-        });
-
+    // Interactive Help Guide (;lb help / ;slb help / ;slb pp help)
+    const isLbHelpArg =
+      (args.length === 1 && ['help', 'h', '-h', '--help', '?'].includes(args[0].toLowerCase())) ||
+      (args.length === 2 && args[0].toLowerCase() === 'pp' && ['help', 'h', '-h', '--help', '?'].includes(args[1].toLowerCase()));
+    if (isLbHelpArg) {
       try {
-        return await message.reply({ embeds: [lbHelpEmbed] });
+        return await message.reply(createLbHelpMessage(lang));
       } catch (err) {
         if (err.code === 50013 || err.message?.includes('Missing Permissions')) {
-          const plainLbHelp = isId
-            ? `🏆 **Panduan Leaderboard (\`;lb\` & \`;slb\`)**\n` +
-              `• \`;lb [map] [opsi]\` : Leaderboard Global + pin PB kamu\n` +
-              `• \`;slb [map] [opsi]\` : Leaderboard Beatmap Server Discord\n` +
-              `• \`;slb pp\` / \`;servertop\` : Leaderboard Total PP Server Discord\n` +
-              `• **Opsi:** \`+HDDT\`, \`+HDDT!\`, \`+NM\`, \`fc=true\`, \`sort=pp|acc|score|combo\`, \`mode=osu|taiko|catch|mania\``
-            : `🏆 **Leaderboard Guide (\`;lb\` & \`;slb\`)**\n` +
-              `• \`;lb [map] [options]\` : Global Beatmap Leaderboard + pinned PB\n` +
-              `• \`;slb [map] [options]\` : Discord Server Beatmap Leaderboard\n` +
-              `• \`;slb pp\` / \`;servertop\` : Discord Server Overall PP Leaderboard\n` +
-              `• **Options:** \`+HDDT\`, \`+HDDT!\`, \`+NM\`, \`fc=true\`, \`sort=pp|acc|score|combo\`, \`mode=osu|taiko|catch|mania\``;
-          return await message.reply({ content: plainLbHelp }).catch(() => { });
+          return await message.reply({ content: createLbHelpPlainText(lang) }).catch(() => { });
         }
         throw err;
       }
@@ -956,7 +836,7 @@ async function handlePrefixCommand(message, osuApi) {
         }
       } catch (err) {
         console.error(`Error in ;${cmd} (server_pp):`, err.message);
-        return message.reply({ content: t(lang, 'lb_error', { message: err.message }) }).catch(() => { });
+        return message.reply({ content: t(lang, 'lb_error', { message: formatError(lang, err) }) }).catch(() => { });
       }
     }
 
@@ -999,7 +879,7 @@ async function handlePrefixCommand(message, osuApi) {
       const imageBuffer = await generateBeatmapLeaderboardCard(lbData.beatmap, lbData.pageScores, {
         lang,
         scope: lbData.scope,
-        guildName: message.guild?.name || 'Discord Server',
+        guildName: message.guild?.name || t(lang, 'default_server_name'),
         filterTags,
         currentPage: lbData.currentPage,
         totalPages: lbData.totalPages,
@@ -1026,7 +906,7 @@ async function handlePrefixCommand(message, osuApi) {
       return message.reply({ files: [attachment], components });
     } catch (err) {
       console.error(`Error in ;${cmd}:`, err.message);
-      return message.reply({ content: t(lang, 'lb_error', { message: err.message }) }).catch(() => { });
+      return message.reply({ content: t(lang, 'lb_error', { message: formatError(lang, err) }) }).catch(() => { });
     }
   }
 
@@ -1034,10 +914,11 @@ async function handlePrefixCommand(message, osuApi) {
   if (['github', 'repo'].includes(cmd)) {
     const embed = new EmbedBuilder()
       .setColor('#38bdf8')
+      .setAuthor(getBrandAuthor(lang))
       .setTitle(t(lang, 'github_embed_title'))
       .setDescription(t(lang, 'github_embed_desc'))
       .setThumbnail('https://i.imgur.com/WujKXUK.jpeg')
-      .setFooter({ text: 'Created with ❤️ by @noeltamba & @hyzity' });
+      .setFooter({ text: t(lang, 'github_embed_footer') });
 
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
@@ -1046,104 +927,56 @@ async function handlePrefixCommand(message, osuApi) {
         .setURL('https://github.com/noeltamba/osu-Beatmap-Card-Generator-Discord-Bot')
     );
 
-    return message.reply({
-      embeds: [embed],
-      components: [row]
-    });
+    try {
+      return await message.reply({
+        embeds: [embed],
+        components: [row]
+      });
+    } catch (err) {
+      if (err.code === 50013 || err.message?.includes('Missing Permissions')) {
+        return await message.reply({
+          content: `**${t(lang, 'github_embed_title')}**\n${t(lang, 'github_embed_desc')}`
+        }).catch(() => { });
+      }
+      throw err;
+    }
   }
 
   // 10. About / Bot Info: ;about, ;info, ;botinfo
   if (['about', 'info', 'botinfo'].includes(cmd)) {
     const aboutData = createAboutMessage(lang, message.client.user?.id);
-    return message.reply(aboutData);
-  }
-
-  // 11. Help: ;help, ;h, ;commands
-  if (['help', 'h', 'commands'].includes(cmd)) {
-    const isId = lang === 'id';
-    const embed = new EmbedBuilder()
-      .setColor('#38bdf8')
-      .setTitle(isId ? '⚡ Columbina Bot - Daftar Perintah Prefix (;)' : '⚡ Columbina Bot - Prefix Commands (;)')
-      .setDescription(
-        isId
-          ? 'Gunakan prefix `;` untuk memanggil perintah cepat langsung dari chat tanpa perlu slash command:\n'
-          : 'Use the `;` prefix to quickly invoke commands directly in chat without opening slash menus:\n'
-      )
-      .addFields(
-        {
-          name: isId ? '🎴 Kartu Mini Skor' : '🎴 Mini Score Card',
-          value: '`;m` - ' + (isId ? 'Skor mini terbaru kamu' : 'Your recent mini score') + '\n' +
-            '`;m <player>` - ' + (isId ? 'Skor mini terbaru pemain' : 'Player\'s recent mini score') + '\n' +
-            '`;m 1` atau `;m <player> 1` - ' + (isId ? 'Top play #1' : 'Top play #1') + '\n' +
-            '`;m <link_skor>` - ' + (isId ? 'Kartu mini dari link skor' : 'Mini card from score link'),
-          inline: false
-        },
-        {
-          name: isId ? '📊 Skor Penuh, Profil & Leaderboard' : '📊 Full Score, Profile & Leaderboard',
-          value:
-            '`;lb [map] [opsi]` - ' + (isId ? 'Leaderboard Global beatmap + pin PB kamu (`;lb help` untuk panduan)' : 'Global beatmap leaderboard + pinned PB (`;lb help` for guide)') + '\n' +
-            '`;slb [map] [opsi]` - ' + (isId ? 'Leaderboard beatmap antar member Server Discord (`;slb pp` untuk Total PP Server)' : 'Discord Server beatmap leaderboard (`;slb pp` for Server Total PP)') + '\n' +
-            '`;vs <player>` - ' + (isId ? 'Tanding skor / profil head-to-head (opsional: reply beatmap)' : 'Head-to-head showdown on beatmap / profile') + '\n' +
-            '`;c [player]` - ' + (isId ? 'Bandingkan / cek skor di beatmap (reply pesan bot apa pun)' : 'Compare / check best score on map (reply to any bot message)') + '\n' +
-            '`;pcard [player]` - ' + (isId ? 'Kartu profil modern & breakdown skill (Aim, Speed, Acc)' : 'Modern profile card with Aim/Speed/Acc breakdown') + '\n' +
-            '`;r [player]` - ' + (isId ? 'Kartu skor terbaru detail penuh' : 'Detailed recent score card') + '\n' +
-            '`;rl [player] [opsi]` - ' + (isId ? 'Recent list 15 skor (ketik `;rl help` untuk daftar filter combo lengkap)' : 'Recent 15 plays list (type `;rl help` for full combo filter guide)') + '\n' +
-            '`;t [player] [jumlah]` - ' + (isId ? 'Top plays pemain (1-10)' : 'Top performance plays (1-10)') + '\n' +
-            '`;s <link_skor>` - ' + (isId ? 'Kartu skor dari link/ID' : 'Full score card from link/ID'),
-          inline: false
-        },
-        {
-          name: isId ? '🗺️ Beatmap, Profil & Info' : '🗺️ Beatmap, Profile & Info',
-          value: '`;b <link/id> [+mods]` - ' + (isId ? 'Kartu informasi beatmap' : 'Beatmap info card with mods') + '\n' +
-            '`;link <username>` - ' + (isId ? 'Tautkan akun osu! kamu' : 'Link your osu! account') + '\n' +
-            '`;unlink` - ' + (isId ? 'Lepas tautan akun osu!' : 'Unlink your osu! account') + '\n' +
-            '`;about` - ' + (isId ? 'Penjelasan & informasi lengkap Columbina Bot' : 'Detailed information & Columbina Bot guide') + '\n' +
-            '`;github` - ' + (isId ? 'Link repositori GitHub bot' : 'Official GitHub repository link'),
-          inline: false
-        }
-      )
-      .setFooter({ text: isId ? 'Slash command (/) juga tetap aktif dan bisa digunakan!' : 'Slash commands (/) are also available!' });
-
     try {
-      return await message.reply({ embeds: [embed] });
+      return await message.reply(aboutData);
     } catch (err) {
       if (err.code === 50013 || err.message?.includes('Missing Permissions')) {
-        const plainHelp = isId
-          ? `⚡ **Columbina Bot - Perintah Prefix (;)**\n\n` +
-          `• \`;about\` : Penjelasan & informasi lengkap Columbina Bot\n` +
-          `• \`;lb [map] [opsi]\` : Leaderboard Global Beatmap (lihat \`;lb help\`)\n` +
-          `• \`;slb [map]\` / \`;slb pp\` : Leaderboard Beatmap / Total PP Server Discord\n` +
-          `• \`;vs <player> [player2]\` : Tanding skor/profil head-to-head (opsional reply beatmap)\n` +
-          `• \`;c [player]\` : Bandingkan top skor di beatmap (reply pesan bot)\n` +
-          `• \`;pcard [player]\` : Kartu Profil Modern (Aim, Speed, Acc Breakdown)\n` +
-          `• \`;m [player] [top#]\` : Kartu Mini Skor (cth: \`;m\`, \`;m Utami 1\`)\n` +
-          `• \`;r [player]\` : Kartu Skor Terbaru Lengkap\n` +
-          `• \`;rl [player] [opsi]\` : Recent List 15 Skor (lihat \`;rl help\`)\n` +
-          `• \`;t [player] [1-10]\` : Top Plays Leaderboard\n` +
-          `• \`;b <link/id> [+mods]\` : Informasi Beatmap\n` +
-          `• \`;s <link/id>\` : Kartu Skor dari link/ID\n` +
-          `• \`;link <username>\` : Tautkan akun osu!\n` +
-          `• \`;unlink\` : Lepas tautan akun osu!\n` +
-          `• \`;github\` : Link repositori GitHub\n\n` +
-          `💡 *Tip: Slash command (/) juga tetap aktif dan bisa digunakan kapan saja!*`
-          : `⚡ **Columbina Bot - Prefix Commands (;)**\n\n` +
-          `• \`;about\` : Detailed information & Columbina Bot guide\n` +
-          `• \`;lb [map] [options]\` : Global Beatmap Leaderboard (see \`;lb help\`)\n` +
-          `• \`;slb [map]\` / \`;slb pp\` : Discord Server Beatmap / Overall PP Leaderboard\n` +
-          `• \`;vs <player> [player2]\` : Head-to-head showdown on beatmap/profile\n` +
-          `• \`;c [player]\` : Compare personal best on beatmap (reply to bot message)\n` +
-          `• \`;pcard [player]\` : Modern Profile Card (Aim, Speed, Acc Breakdown)\n` +
-          `• \`;m [player] [top#]\` : Mini Score Card (e.g. \`;m\`, \`;m Utami 1\`)\n` +
-          `• \`;r [player]\` : Detailed Recent Score Card\n` +
-          `• \`;rl [player] [options]\` : Recent 15 Plays List (see \`;rl help\`)\n` +
-          `• \`;t [player] [1-10]\` : Top Performance Plays\n` +
-          `• \`;b <link/id> [+mods]\` : Beatmap Info Card\n` +
-          `• \`;s <link/id>\` : Full Score Card from link/ID\n` +
-          `• \`;link <username>\` : Link your osu! account\n` +
-          `• \`;unlink\` : Unlink your osu! account\n` +
-          `• \`;github\` : Official GitHub repository\n\n` +
-          `💡 *Tip: Slash commands (/) are also available and can be used anytime!*`;
-        return await message.reply({ content: plainHelp }).catch(() => { });
+        return await message.reply({ content: createAboutPlainText(lang, message.client.user?.id) }).catch(() => { });
+      }
+      throw err;
+    }
+  }
+
+  // 11. Help: ;help, ;h, ;commands (also supports ;help lb / ;help slb / ;help rl)
+  if (['help', 'h', 'commands'].includes(cmd)) {
+    const topic = args[0]?.toLowerCase();
+    const isLbTopic = ['lb', 'glb', 'leaderboard', 'slb', 'serverlb', 'servertop', 'stop'].includes(topic);
+    const isRlTopic = ['rl', 'recentlist', 'rslist'].includes(topic);
+
+    const payload = isLbTopic
+      ? createLbHelpMessage(lang)
+      : isRlTopic
+        ? createRlHelpMessage(lang)
+        : createHelpMessage(lang);
+    const plainText = isLbTopic
+      ? createLbHelpPlainText(lang)
+      : isRlTopic
+        ? createRlHelpPlainText(lang)
+        : createHelpPlainText(lang);
+
+    try {
+      return await message.reply(payload);
+    } catch (err) {
+      if (err.code === 50013 || err.message?.includes('Missing Permissions')) {
+        return await message.reply({ content: plainText }).catch(() => { });
       }
       throw err;
     }

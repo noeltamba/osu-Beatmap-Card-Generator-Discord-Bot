@@ -8,13 +8,23 @@
   [![Official Website](https://img.shields.io/badge/Official_Website-Visit_Here-f43f5e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://noeltamba.github.io/osu-Beatmap-Card-Generator-Discord-Bot/)
 
 </div>
-# 🎮 osu! Beatmap Card Generator - Release v1.6.2
+# 🎮 osu! Beatmap Card Generator - Release v1.6.3
 
 A high-performance Discord bot generating visually stunning, frosted-glass score, leaderboard, and beatmap cards. Featuring ultra-fast prefix commands (`;`), accurate osu! API v2 / Lazer score modeling, and stream-ready mini widgets.
 
 ---
 
-### ✨ What's New in v1.6.2?
+### ✨ What's New in v1.6.3?
+
+* **✨ Clean & Unified Info & Help Embeds (`;about`, `/about`, `;help`, `/help`, `;lb help`, `;rl help`)**:
+  * **Unified Visual Identity**: All info & help embeds now share a consistent Columbina brand header, minimal clean formatting, full English (`en`) & Bahasa Indonesia (`id`) support, and clean plain-text fallbacks when `Embed Links` permissions are missing.
+  * **Compact Executive `;about` / `/about` Card** *(Rose `#f43f5e`)*: Removed the redundant Official Links text field (relying on the 3 Link Buttons below), tightened Highlights and 3-Step Quick Start, and added a `;help` pointer in the footer.
+  * **Clean Scannable `;help` / `/help` + Quick-Jump Buttons** *(Sky Blue `#38bdf8`)*: Reorganized commands into 4 balanced categories (**Scores**, **Leaderboards**, **Profile & Duels**, **Beatmaps & Account**) with crisp 1-line rows and interactive buttons to switch directly to `;lb help` and `;rl help` in-place (and return to `;help`).
+  * **Tidy `;lb help` & `;rl help` Guides**: Compact usage headers, inline filter/sorting columns, and accurate `v1.6.1+` leaderboard notes (strict reply/ID requirement, Lazer scoring + `+CL` badges, and `;slb pp` / `;servertop`).
+
+---
+
+### 🌟 Release v1.6.2 Highlights
 
 * **🛠️ Server Leaderboard Duplicate Player Fix (`;slb`, `/leaderboard`, `;servertop`)**:
   * Fixed an issue where linking the same osu! account (`osuId`) across multiple Discord accounts in the same server caused that player to appear more than once on Server Leaderboards. Added multi-layer `osuId` deduplication across guild member resolution, beatmap score lists, and server PP rankings.
@@ -191,7 +201,8 @@ A high-performance Discord bot generating visually stunning, frosted-glass score
 | **`/showcase`** | `link`, `[player]`, `[mods]` | Displays a dedicated beatmap showcase card for gameplay showcases with a golden crown badge. |
 | **`/link`** | `username` | Links your Discord account to your osu! profile for seamless usage without typing your username. |
 | **`/unlink`** | - | Unlinks your osu! account from your Discord profile. |
-| **`/about`** *(New!)* | - | Displays full bot explanation, core capabilities, version, and official links. |
+| **`/about`** *(Updated!)* | - | Displays the compact executive bot card with highlights, 3-step quick start, and official link buttons. |
+| **`/help`** *(New!)* | - | Displays the clean categorized command guide with interactive buttons to open `;lb help` and `;rl help`. |
 | **`/github`** | - | Displays official GitHub repository link with interactive button. |
 | **`/language`** | `[set]` | Configures your preferred bot language (🇬🇧 English / 🇮🇩 Bahasa Indonesia). |
 
@@ -216,9 +227,9 @@ You can also use the lightning-fast `;` prefix directly in chat without opening 
 | `;beatmap` | `;b`, `;map` | Beatmap info card with mods | `;b 129891 +HDDT` |
 | `;link` | - | Link Discord account to osu! user | `;link Utami` |
 | `;unlink` | - | Unlink osu! account | `;unlink` |
-| `;about` | `;info`, `;botinfo` | Displays full bot explanation and official links embed | `;about` |
+| `;about` | `;info`, `;botinfo` | Compact executive bot card with highlights, quick start, and link buttons | `;about` |
 | `;github` | `;repo` | Official GitHub repository link | `;github` |
-| `;help` | `;h` | Display prefix commands help embed | `;help` |
+| `;help` | `;h`, `;commands` | Categorized command guide with quick-jump buttons for `;lb help` & `;rl help` | `;help` • `;help lb` • `;help rl` |
 
 ---
 

@@ -1,4 +1,12 @@
 const { calculateScorePp, getBeatmapOsuContent } = require('./ppCalculator');
+const { t } = require('./i18n');
+
+function createApiError(i18nKey, i18nParams = {}) {
+  const err = new Error(t('en', i18nKey, i18nParams));
+  err.i18nKey = i18nKey;
+  err.i18nParams = i18nParams;
+  return err;
+}
 
 /**
  * osu! API v2 Client with automatic OAuth token management
@@ -21,7 +29,7 @@ class OsuApi {
     }
 
     if (!this.clientId || this.clientId === 'your_osu_client_id_here' || !this.clientSecret || this.clientSecret === 'your_osu_client_secret_here' || this.clientSecret === 'ISI_CLIENT_SECRET_KAMU_DISINI') {
-      throw new Error('OSU_CLIENT_ID atau OSU_CLIENT_SECRET belum diisi di file .env! Harap masukkan kredensial osu! OAuth Anda.');
+      throw createApiError('api_err_missing_creds');
     }
 
     const response = await fetch('https://osu.ppy.sh/oauth/token', {
@@ -39,8 +47,7 @@ class OsuApi {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Gagal autentikasi osu! API (Status ${response.status}): ${errorText}`);
+      throw createApiError('api_err_auth_failed', { status: response.status });
     }
 
     const data = await response.json();
@@ -69,11 +76,11 @@ class OsuApi {
     });
 
     if (response.status === 404) {
-      throw new Error(`Beatmap dengan ID ${beatmapId} tidak ditemukan.`);
+      throw createApiError('api_err_beatmap_not_found', { id: beatmapId });
     }
 
     if (!response.ok) {
-      throw new Error(`Gagal mengambil data beatmap: HTTP ${response.status}`);
+      throw createApiError('api_err_beatmap_fetch', { status: response.status });
     }
 
     const data = await response.json();
@@ -89,11 +96,11 @@ class OsuApi {
     });
 
     if (response.status === 404) {
-      throw new Error(`Beatmapset dengan ID ${setId} tidak ditemukan.`);
+      throw createApiError('api_err_beatmapset_not_found', { id: setId });
     }
 
     if (!response.ok) {
-      throw new Error(`Gagal mengambil data beatmapset: HTTP ${response.status}`);
+      throw createApiError('api_err_beatmapset_fetch', { status: response.status });
     }
 
     return await response.json();
@@ -139,7 +146,7 @@ class OsuApi {
 
   async resolveBeatmap(parsed) {
     if (!parsed) {
-      throw new Error('URL atau ID beatmap osu! tidak valid.');
+      throw createApiError('api_err_invalid_beatmap');
     }
 
     if (parsed.type === 'beatmap') {
@@ -149,7 +156,7 @@ class OsuApi {
     if (parsed.type === 'beatmapset') {
       const set = await this.getBeatmapset(parsed.id);
       if (!set.beatmaps || set.beatmaps.length === 0) {
-        throw new Error('Beatmapset ini tidak memiliki difficulty yang tersedia.');
+        throw createApiError('api_err_beatmapset_empty');
       }
       // Sort to get the highest star rating difficulty
       const sorted = [...set.beatmaps].sort((a, b) => (b.difficulty_rating || 0) - (a.difficulty_rating || 0));
@@ -158,7 +165,7 @@ class OsuApi {
       return chosen;
     }
 
-    throw new Error('Format beatmap tidak didukung.');
+    throw createApiError('api_err_beatmap_unsupported');
   }
 
   async getUser(usernameOrId, mode = 'osu') {
@@ -173,11 +180,11 @@ class OsuApi {
     });
 
     if (response.status === 404) {
-      throw new Error(`Pemain osu! "${usernameOrId}" tidak ditemukan.`);
+      throw createApiError('api_err_user_not_found', { user: usernameOrId });
     }
 
     if (!response.ok) {
-      throw new Error(`Gagal mengambil data user osu!: HTTP ${response.status}`);
+      throw createApiError('api_err_user_fetch', { status: response.status });
     }
 
     return await response.json();
@@ -192,7 +199,7 @@ class OsuApi {
     });
 
     if (!response.ok) {
-      throw new Error(`Gagal mengambil recent score: HTTP ${response.status}`);
+      throw createApiError('api_err_recent_fetch', { status: response.status });
     }
 
     const data = await response.json();
@@ -215,7 +222,7 @@ class OsuApi {
     });
 
     if (!response.ok) {
-      throw new Error(`Gagal mengambil top score: HTTP ${response.status}`);
+      throw createApiError('api_err_top_fetch', { status: response.status });
     }
 
     return await response.json();
@@ -291,7 +298,7 @@ class OsuApi {
     }
 
     if (!response.ok) {
-      throw new Error(`Gagal mengambil leaderboard beatmap: HTTP ${response.status}`);
+      throw createApiError('api_err_lb_fetch', { status: response.status });
     }
 
     const data = await response.json();
@@ -439,7 +446,7 @@ class OsuApi {
       } catch (_) {}
     }
 
-    throw new Error(`Skor osu! dengan ID ${scoreId} tidak ditemukan.`);
+    throw createApiError('api_err_score_not_found', { id: scoreId });
   }
 
   async enrichScoreWithBeatmapAndMods(score) {

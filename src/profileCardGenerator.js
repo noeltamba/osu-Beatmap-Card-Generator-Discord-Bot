@@ -50,14 +50,15 @@ function formatCompactNumber(num) {
 }
 
 function formatPlayTime(seconds, lang = 'en') {
-  if (!seconds || seconds <= 0) return '0h';
+  const isId = lang === 'id';
+  if (!seconds || seconds <= 0) return isId ? '0j' : '0h';
   const totalHours = Math.floor(seconds / 3600);
   const days = Math.floor(totalHours / 24);
   const hours = totalHours % 24;
   if (days > 0) {
-    return lang === 'id' ? `${days}h ${hours}j` : `${days}d ${hours}h`;
+    return isId ? `${days}h ${hours}j` : `${days}d ${hours}h`;
   }
-  return `${totalHours}h`;
+  return isId ? `${totalHours}j` : `${totalHours}h`;
 }
 
 function formatJoinDate(isoDate, lang = 'en') {
@@ -161,10 +162,10 @@ async function calculatePlayerSkills(topScores, lang = 'en') {
     playstyle = lang === 'id' ? 'Spesialis Speed' : 'Speed Demon';
     archetype = 'speed';
   } else if (accPct >= 28) {
-    playstyle = 'Clean Sheet';
+    playstyle = lang === 'id' ? 'Spesialis Akurasi' : 'Clean Sheet';
     archetype = 'clean_sheet';
   } else if (Math.abs(aimPct - speedPct) < 10) {
-    playstyle = lang === 'id' ? 'Hibrida / Versatile' : 'Hybrid / Versatile';
+    playstyle = lang === 'id' ? 'Hibrida / Fleksibel' : 'Hybrid / Versatile';
     archetype = 'hybrid';
   }
 
@@ -419,7 +420,7 @@ async function generateProfileCard(user, topScores = [], options = {}) {
     { text: `${countryRank} (${countryCode || ''})`, icon: icoMapPin, color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.12)' }
   ];
   if (peakRank) {
-    rankPills.push({ text: `Peak ${peakRank}`, icon: icoTrophy, color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.12)' });
+    rankPills.push({ text: isId ? `Puncak ${peakRank}` : `Peak ${peakRank}`, icon: icoTrophy, color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.12)' });
   }
   if (user.is_supporter) {
     rankPills.push({ text: 'Supporter', icon: icoHeart, color: '#f472b6', bg: 'rgba(244, 114, 182, 0.14)' });
@@ -510,9 +511,9 @@ async function generateProfileCard(user, topScores = [], options = {}) {
 
   const banchoCards = [
     { label: 'Total PP', value: totalPpStr, color: '#38bdf8', icon: icoTotalPp },
-    { label: 'Accuracy', value: hitAccStr, color: '#4ade80', icon: icoHitAcc },
-    { label: 'Play Time', value: playTimeStr, color: '#7dd3fc', icon: icoClock },
-    { label: 'Play Count', value: playCountStr, color: '#facc15', icon: icoGamepad }
+    { label: isId ? 'Akurasi' : 'Accuracy', value: hitAccStr, color: '#4ade80', icon: icoHitAcc },
+    { label: isId ? 'Waktu Main' : 'Play Time', value: playTimeStr, color: '#7dd3fc', icon: icoClock },
+    { label: isId ? 'Jumlah Main' : 'Play Count', value: playCountStr, color: '#facc15', icon: icoGamepad }
   ];
 
   for (let idx = 0; idx < 4; idx++) {
@@ -591,7 +592,10 @@ async function generateProfileCard(user, topScores = [], options = {}) {
   ctx.textAlign = 'center';
   ctx.font = `500 11px ${FONT_STACK}`;
   ctx.fillStyle = '#64748b';
-  ctx.fillText(`Ranked Score: ${rankedScore}   •   Total Hits: ${totalHits}   •   Max Combo: ${maxCombo}`, 450, extraStatsY);
+  const extraStatsText = isId
+    ? `Skor Ranked: ${rankedScore}   •   Total Hit: ${totalHits}   •   Kombo Maks: ${maxCombo}`
+    : `Ranked Score: ${rankedScore}   •   Total Hits: ${totalHits}   •   Max Combo: ${maxCombo}`;
+  ctx.fillText(extraStatsText, 450, extraStatsY);
 
   // -------------------------------------------------------------
   // SECTION 3: SKILL PROFILE (DIAGRAM ON LEFT, PROGRESS BARS ON RIGHT)
@@ -839,10 +843,10 @@ async function generateProfileCard(user, topScores = [], options = {}) {
   // 5 Grade Badges Row (SS Silver, SS Gold, S Silver, S Gold, A)
   const grades = stats.grade_counts || {};
   const gradeItems = [
-    { label: 'SS', sub: 'Silver', count: grades.ssh || 0, color: '#e2e8f0', bg: 'rgba(226, 232, 240, 0.08)' },
-    { label: 'SS', sub: 'Gold', count: grades.ss || 0, color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.08)' },
-    { label: 'S', sub: 'Silver', count: grades.sh || 0, color: '#93c5fd', bg: 'rgba(147, 197, 253, 0.08)' },
-    { label: 'S', sub: 'Gold', count: grades.s || 0, color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.08)' },
+    { label: 'SS', sub: isId ? 'Perak' : 'Silver', count: grades.ssh || 0, color: '#e2e8f0', bg: 'rgba(226, 232, 240, 0.08)' },
+    { label: 'SS', sub: isId ? 'Emas' : 'Gold', count: grades.ss || 0, color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.08)' },
+    { label: 'S', sub: isId ? 'Perak' : 'Silver', count: grades.sh || 0, color: '#93c5fd', bg: 'rgba(147, 197, 253, 0.08)' },
+    { label: 'S', sub: isId ? 'Emas' : 'Gold', count: grades.s || 0, color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.08)' },
     { label: 'A', sub: '', count: grades.a || 0, color: '#22c55e', bg: 'rgba(34, 197, 94, 0.08)' }
   ];
 
@@ -886,7 +890,9 @@ async function generateProfileCard(user, topScores = [], options = {}) {
   // FOOTER WATERMARK WITH CIRCULAR COLUMBINA BOBA ICON BESIDE CREDIT
   // -------------------------------------------------------------
   const footerY = 868;
-  const footerText = 'Columbina Bot • osu! Player Profile Showcase';
+  const footerText = isId
+    ? 'Columbina Bot • Kartu Profil Pemain osu!'
+    : 'Columbina Bot • osu! Player Profile';
   ctx.font = `500 12px ${FONT_STACK}`;
   const fTextW = ctx.measureText(footerText).width;
   const bobaSize = 24;

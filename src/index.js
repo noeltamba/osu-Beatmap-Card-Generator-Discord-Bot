@@ -45,7 +45,13 @@ const {
   createServerPpLeaderboardComponents,
   createServerTopCalloutEmbed
 } = require('./leaderboardHelper');
-const { createAboutMessage } = require('./aboutEmbed');
+const { createAboutMessage, getBrandAuthor } = require('./aboutEmbed');
+const {
+  HELP_NAV_PREFIX,
+  createHelpMessage,
+  resolveHelpNavPayload,
+  resolveHelpNavPlainText
+} = require('./helpEmbeds');
 const { handlePrefixCommand } = require('./prefixHandler');
 const {
   getLinkedUser,
@@ -65,7 +71,7 @@ const {
   getCanonicalBeatmapUrl,
   getCanonicalScoreUrl
 } = require('./utils');
-const { t } = require('./i18n');
+const { t, formatError } = require('./i18n');
 
 const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
 const OSU_CLIENT_ID = process.env.OSU_CLIENT_ID || '72172';
@@ -110,143 +116,143 @@ process.on('uncaughtException', (err) => {
 // Slash Command Definitions (English default with Indonesian description localizations)
 const linkCommand = new SlashCommandBuilder()
   .setName('link')
-  .setDescription('Link your Discord account to your osu! profile for easier /recent and /top commands')
+  .setDescription(t('en', 'cmd_link_desc'))
   .setDescriptionLocalizations({
-    id: 'Tautkan akun Discord kamu ke akun osu! kamu untuk mempermudah /recent dan /top'
+    id: t('id', 'cmd_link_desc')
   })
   .addStringOption(option =>
     option
       .setName('username')
-      .setDescription('Your osu! username')
+      .setDescription(t('en', 'cmd_link_username'))
       .setDescriptionLocalizations({
-        id: 'Username osu! kamu'
+        id: t('id', 'cmd_link_username')
       })
       .setRequired(true)
   );
 
 const unlinkCommand = new SlashCommandBuilder()
   .setName('unlink')
-  .setDescription('Unlink your osu! account from your Discord profile')
+  .setDescription(t('en', 'cmd_unlink_desc'))
   .setDescriptionLocalizations({
-    id: 'Lepas tautan akun osu! dari akun Discord kamu'
+    id: t('id', 'cmd_unlink_desc')
   });
 
 const languageCommand = new SlashCommandBuilder()
   .setName('language')
-  .setDescription('Choose your preferred language (English / Bahasa Indonesia)')
+  .setDescription(t('en', 'cmd_language_desc'))
   .setDescriptionLocalizations({
-    id: 'Pilih preferensi bahasa bot (English / Bahasa Indonesia)'
+    id: t('id', 'cmd_language_desc')
   })
   .addStringOption(option =>
     option
       .setName('set')
-      .setDescription('Directly set language to English or Indonesian')
+      .setDescription(t('en', 'cmd_language_option'))
       .setDescriptionLocalizations({
-        id: 'Atur bahasa langsung ke English atau Indonesia'
+        id: t('id', 'cmd_language_option')
       })
       .setRequired(false)
       .addChoices(
-        { name: '🇬🇧 English (Default)', value: 'en' },
-        { name: '🇮🇩 Bahasa Indonesia', value: 'id' }
+        { name: t('en', 'lang_btn_en'), name_localizations: { id: t('id', 'lang_btn_en') }, value: 'en' },
+        { name: t('en', 'lang_btn_id'), name_localizations: { id: t('id', 'lang_btn_id') }, value: 'id' }
       )
   );
 
 const beatmapCommand = new SlashCommandBuilder()
   .setName('beatmap')
-  .setDescription('Display modern visual card for an osu! beatmap')
+  .setDescription(t('en', 'cmd_beatmap_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan kartu informasi beatmap osu! dengan visual modern'
+    id: t('id', 'cmd_beatmap_desc')
   })
   .addStringOption(option =>
     option
       .setName('input')
-      .setDescription('osu! beatmap link (e.g. https://osu.ppy.sh/b/12345) or Beatmap ID')
+      .setDescription(t('en', 'cmd_beatmap_input'))
       .setDescriptionLocalizations({
-        id: 'Link osu! (cth: https://osu.ppy.sh/b/12345) atau Beatmap ID'
+        id: t('id', 'cmd_beatmap_input')
       })
       .setRequired(true)
   )
   .addStringOption(option =>
     option
       .setName('mods')
-      .setDescription('osu! mods to apply (e.g. DT, HR, HDDT, EZ)')
+      .setDescription(t('en', 'cmd_beatmap_mods'))
       .setDescriptionLocalizations({
-        id: 'Mods osu! yang ingin diterapkan (cth: DT, HR, HDDT, EZ)'
+        id: t('id', 'cmd_beatmap_mods')
       })
       .setRequired(false)
   );
 
 const showcaseCommand = new SlashCommandBuilder()
   .setName('showcase')
-  .setDescription('Display beatmap showcase card for gameplay showcases')
+  .setDescription(t('en', 'cmd_showcase_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan kartu beatmap khusus untuk showcase gameplay'
+    id: t('id', 'cmd_showcase_desc')
   })
   .addStringOption(option =>
     option
       .setName('link')
-      .setDescription('osu! beatmap link or Beatmap ID')
+      .setDescription(t('en', 'cmd_showcase_link'))
       .setDescriptionLocalizations({
-        id: 'Link beatmap osu! atau Beatmap ID'
+        id: t('id', 'cmd_showcase_link')
       })
       .setRequired(true)
   )
   .addStringOption(option =>
     option
       .setName('player')
-      .setDescription('Player username (optional if already linked)')
+      .setDescription(t('en', 'cmd_showcase_player'))
       .setDescriptionLocalizations({
-        id: 'Nama player (opsional jika sudah menautkan akun dengan /link)'
+        id: t('id', 'cmd_showcase_player')
       })
       .setRequired(false)
   )
   .addStringOption(option =>
     option
       .setName('mods')
-      .setDescription('osu! mods to apply (e.g. DT, HR, HDDT, EZ)')
+      .setDescription(t('en', 'cmd_showcase_mods'))
       .setDescriptionLocalizations({
-        id: 'Mods osu! yang ingin diterapkan (cth: DT, HR, HDDT, EZ)'
+        id: t('id', 'cmd_showcase_mods')
       })
       .setRequired(false)
   );
 
 const recentCommand = new SlashCommandBuilder()
   .setName('recent')
-  .setDescription('Display recent score card for an osu! player')
+  .setDescription(t('en', 'cmd_recent_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan kartu skor terbaru (recent score) dari pemain osu!'
+    id: t('id', 'cmd_recent_desc')
   })
   .addStringOption(option =>
     option
       .setName('player')
-      .setDescription('osu! player username (optional if already linked)')
+      .setDescription(t('en', 'cmd_recent_player'))
       .setDescriptionLocalizations({
-        id: 'Nama pemain osu! (opsional jika sudah /link)'
+        id: t('id', 'cmd_recent_player')
       })
       .setRequired(false)
   );
 
 const recentlistCommand = new SlashCommandBuilder()
   .setName('recentlist')
-  .setDescription('Display recent plays list card (up to 15 plays) with flexible filters')
+  .setDescription(t('en', 'cmd_recentlist_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan daftar kartu skor terbaru (maks 15 skor) dengan opsi filter lengkap'
+    id: t('id', 'cmd_recentlist_desc')
   })
   .addStringOption(option =>
     option
       .setName('player')
-      .setDescription('osu! player username (optional if already linked)')
+      .setDescription(t('en', 'cmd_recentlist_player'))
       .setDescriptionLocalizations({
-        id: 'Nama pemain osu! (opsional jika sudah /link)'
+        id: t('id', 'cmd_recentlist_player')
       })
       .setRequired(false)
   )
   .addIntegerOption(option =>
     option
       .setName('count')
-      .setDescription('Number of recent plays to show (1 - 15, default: 15)')
+      .setDescription(t('en', 'cmd_recentlist_count'))
       .setDescriptionLocalizations({
-        id: 'Jumlah skor terbaru yang ditampilkan (1 - 15, default: 15)'
+        id: t('id', 'cmd_recentlist_count')
       })
       .setMinValue(1)
       .setMaxValue(15)
@@ -255,80 +261,80 @@ const recentlistCommand = new SlashCommandBuilder()
   .addBooleanOption(option =>
     option
       .setName('pass')
-      .setDescription('Filter passed plays only (true) or failed plays only (false)')
+      .setDescription(t('en', 'cmd_recentlist_pass'))
       .setDescriptionLocalizations({
-        id: 'Filter hanya skor yang lulus (true) atau gagal (false)'
+        id: t('id', 'cmd_recentlist_pass')
       })
       .setRequired(false)
   )
   .addBooleanOption(option =>
     option
       .setName('fc')
-      .setDescription('Show Full Combo plays only')
+      .setDescription(t('en', 'cmd_recentlist_fc'))
       .setDescriptionLocalizations({
-        id: 'Tampilkan hanya skor Full Combo (FC)'
+        id: t('id', 'cmd_recentlist_fc')
       })
       .setRequired(false)
   )
   .addBooleanOption(option =>
     option
       .setName('choke')
-      .setDescription('Show choke plays only')
+      .setDescription(t('en', 'cmd_recentlist_choke'))
       .setDescriptionLocalizations({
-        id: 'Tampilkan hanya skor nyaris FC (choke)'
+        id: t('id', 'cmd_recentlist_choke')
       })
       .setRequired(false)
   )
   .addBooleanOption(option =>
     option
       .setName('ranked')
-      .setDescription('Filter ranked beatmaps only (true) or unranked only (false)')
+      .setDescription(t('en', 'cmd_recentlist_ranked'))
       .setDescriptionLocalizations({
-        id: 'Filter hanya beatmap Ranked (true) atau Unranked (false)'
+        id: t('id', 'cmd_recentlist_ranked')
       })
       .setRequired(false)
   )
   .addStringOption(option =>
     option
       .setName('sort')
-      .setDescription('Sort order of recent plays')
+      .setDescription(t('en', 'cmd_recentlist_sort'))
       .setDescriptionLocalizations({
-        id: 'Urutkan daftar skor berdasarkan kriteria'
+        id: t('id', 'cmd_recentlist_sort')
       })
       .setRequired(false)
       .addChoices(
-        { name: 'Most Recent (Default)', value: 'recent' },
-        { name: 'Highest PP', value: 'pp' },
-        { name: 'Highest Accuracy', value: 'acc' },
-        { name: 'Highest Star Rating', value: 'sr' },
-        { name: 'Highest Combo', value: 'combo' },
-        { name: 'Lowest Misses', value: 'miss' }
+        { name: t('en', 'choice_rl_sort_recent'), name_localizations: { id: t('id', 'choice_rl_sort_recent') }, value: 'recent' },
+        { name: t('en', 'choice_rl_sort_pp'), name_localizations: { id: t('id', 'choice_rl_sort_pp') }, value: 'pp' },
+        { name: t('en', 'choice_rl_sort_acc'), name_localizations: { id: t('id', 'choice_rl_sort_acc') }, value: 'acc' },
+        { name: t('en', 'choice_rl_sort_sr'), name_localizations: { id: t('id', 'choice_rl_sort_sr') }, value: 'sr' },
+        { name: t('en', 'choice_rl_sort_combo'), name_localizations: { id: t('id', 'choice_rl_sort_combo') }, value: 'combo' },
+        { name: t('en', 'choice_rl_sort_miss'), name_localizations: { id: t('id', 'choice_rl_sort_miss') }, value: 'miss' }
       )
   )
   .addStringOption(option =>
     option
       .setName('mods')
-      .setDescription('Filter by mods (e.g. HDDT, HR, NM)')
+      .setDescription(t('en', 'cmd_recentlist_mods'))
       .setDescriptionLocalizations({
-        id: 'Filter berdasarkan mods (cth: HDDT, HR, NM)'
+        id: t('id', 'cmd_recentlist_mods')
       })
       .setRequired(false)
   )
   .addStringOption(option =>
     option
       .setName('grade')
-      .setDescription('Filter by specific grade (SS, S, A, B, C, D, F)')
+      .setDescription(t('en', 'cmd_recentlist_grade'))
       .setDescriptionLocalizations({
-        id: 'Filter berdasarkan grade tertentu (SS, S, A, B, C, D, F)'
+        id: t('id', 'cmd_recentlist_grade')
       })
       .setRequired(false)
   )
   .addStringOption(option =>
     option
       .setName('mode')
-      .setDescription('osu! game mode')
+      .setDescription(t('en', 'cmd_recentlist_mode'))
       .setDescriptionLocalizations({
-        id: 'Mode permainan osu!'
+        id: t('id', 'cmd_recentlist_mode')
       })
       .setRequired(false)
       .addChoices(
@@ -341,25 +347,25 @@ const recentlistCommand = new SlashCommandBuilder()
 
 const topCommand = new SlashCommandBuilder()
   .setName('top')
-  .setDescription('Display top performance plays leaderboard card for an osu! player')
+  .setDescription(t('en', 'cmd_top_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan daftar kartu skor terbaik (Top Plays) dari pemain osu!'
+    id: t('id', 'cmd_top_desc')
   })
   .addStringOption(option =>
     option
       .setName('player')
-      .setDescription('osu! player username (optional if already linked)')
+      .setDescription(t('en', 'cmd_top_player'))
       .setDescriptionLocalizations({
-        id: 'Nama pemain osu! (opsional jika sudah /link)'
+        id: t('id', 'cmd_top_player')
       })
       .setRequired(false)
   )
   .addIntegerOption(option =>
     option
       .setName('count')
-      .setDescription('Number of plays to show (1 - 10, default: 10)')
+      .setDescription(t('en', 'cmd_top_count'))
       .setDescriptionLocalizations({
-        id: 'Jumlah skor yang ditampilkan (1 - 10, default: 10)'
+        id: t('id', 'cmd_top_count')
       })
       .setMinValue(1)
       .setMaxValue(10)
@@ -368,50 +374,50 @@ const topCommand = new SlashCommandBuilder()
 
 const scorecardCommand = new SlashCommandBuilder()
   .setName('scorecard')
-  .setDescription('Display osu! score card from score link or Score ID')
+  .setDescription(t('en', 'cmd_scorecard_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan kartu skor osu! dari link skor atau Score ID'
+    id: t('id', 'cmd_scorecard_desc')
   })
   .addStringOption(option =>
     option
       .setName('link')
-      .setDescription('osu! score link (e.g. https://osu.ppy.sh/scores/7265198407) or Score ID')
+      .setDescription(t('en', 'cmd_scorecard_link'))
       .setDescriptionLocalizations({
-        id: 'Link skor osu! (cth: https://osu.ppy.sh/scores/7265198407) atau Score ID'
+        id: t('id', 'cmd_scorecard_link')
       })
       .setRequired(true)
   );
 
 const miniscorecardCommand = new SlashCommandBuilder()
   .setName('miniscorecard')
-  .setDescription('Display compact modern mini score card for an osu! score')
+  .setDescription(t('en', 'cmd_miniscorecard_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan kartu mini skor osu! dengan visual modern dan compact'
+    id: t('id', 'cmd_miniscorecard_desc')
   })
   .addStringOption(option =>
     option
       .setName('player')
-      .setDescription('osu! player username (optional if already linked)')
+      .setDescription(t('en', 'cmd_miniscorecard_player'))
       .setDescriptionLocalizations({
-        id: 'Nama pemain osu! (opsional jika sudah /link)'
+        id: t('id', 'cmd_miniscorecard_player')
       })
       .setRequired(false)
   )
   .addStringOption(option =>
     option
       .setName('link')
-      .setDescription('osu! score link (e.g. https://osu.ppy.sh/scores/7265198407) or Score ID')
+      .setDescription(t('en', 'cmd_miniscorecard_link'))
       .setDescriptionLocalizations({
-        id: 'Link skor osu! (cth: https://osu.ppy.sh/scores/7265198407) atau Score ID'
+        id: t('id', 'cmd_miniscorecard_link')
       })
       .setRequired(false)
   )
   .addIntegerOption(option =>
     option
       .setName('top')
-      .setDescription('Show specific top play ranking (1 - 100, e.g. 1 for #1 top play)')
+      .setDescription(t('en', 'cmd_miniscorecard_top'))
       .setDescriptionLocalizations({
-        id: 'Tampilkan ranking top play tertentu (1 - 100, cth: 1 untuk top play #1)'
+        id: t('id', 'cmd_miniscorecard_top')
       })
       .setMinValue(1)
       .setMaxValue(100)
@@ -420,211 +426,218 @@ const miniscorecardCommand = new SlashCommandBuilder()
 
 const profileCommand = new SlashCommandBuilder()
   .setName('profile')
-  .setDescription('Display modern visual profile card with skill breakdown and Bancho stats')
+  .setDescription(t('en', 'cmd_profile_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan kartu profil osu! modern dengan breakdown skill (Aim, Speed, Acc) dan statistik Bancho'
+    id: t('id', 'cmd_profile_desc')
   })
   .addStringOption(option =>
     option
       .setName('player')
-      .setDescription('osu! player username (optional if already linked)')
+      .setDescription(t('en', 'cmd_profile_player'))
       .setDescriptionLocalizations({
-        id: 'Nama pemain osu! (opsional jika sudah /link)'
+        id: t('id', 'cmd_profile_player')
       })
       .setRequired(false)
   );
 
 const pcardCommand = new SlashCommandBuilder()
   .setName('pcard')
-  .setDescription('Display modern visual profile card with skill breakdown and Bancho stats')
+  .setDescription(t('en', 'cmd_profile_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan kartu profil osu! modern dengan breakdown skill (Aim, Speed, Acc) dan statistik Bancho'
+    id: t('id', 'cmd_profile_desc')
   })
   .addStringOption(option =>
     option
       .setName('player')
-      .setDescription('osu! player username (optional if already linked)')
+      .setDescription(t('en', 'cmd_profile_player'))
       .setDescriptionLocalizations({
-        id: 'Nama pemain osu! (opsional jika sudah /link)'
+        id: t('id', 'cmd_profile_player')
       })
       .setRequired(false)
   );
 
 const compareCommand = new SlashCommandBuilder()
   .setName('compare')
-  .setDescription('Compare / display a player\'s personal best score on a beatmap')
+  .setDescription(t('en', 'cmd_compare_desc'))
   .setDescriptionLocalizations({
-    id: 'Bandingkan / tampilkan top skor seorang pemain pada beatmap tertentu'
+    id: t('id', 'cmd_compare_desc')
   })
   .addStringOption(option =>
     option
       .setName('beatmap')
-      .setDescription('Beatmap link (e.g. https://osu.ppy.sh/b/12345) or Beatmap ID')
+      .setDescription(t('en', 'cmd_compare_beatmap'))
       .setDescriptionLocalizations({
-        id: 'Link beatmap (cth: https://osu.ppy.sh/b/12345) atau Beatmap ID'
+        id: t('id', 'cmd_compare_beatmap')
       })
       .setRequired(true)
   )
   .addStringOption(option =>
     option
       .setName('player')
-      .setDescription('osu! player username (optional if already linked)')
+      .setDescription(t('en', 'cmd_compare_player'))
       .setDescriptionLocalizations({
-        id: 'Nama pemain osu! (opsional jika sudah /link)'
+        id: t('id', 'cmd_compare_player')
       })
       .setRequired(false)
   );
 
 const versusCommand = new SlashCommandBuilder()
   .setName('versus')
-  .setDescription('Compare two players head-to-head (scores on beatmap or profiles)')
+  .setDescription(t('en', 'cmd_versus_desc'))
   .setDescriptionLocalizations({
-    id: 'Bandingkan dua pemain secara head-to-head (skor di beatmap atau profil)'
+    id: t('id', 'cmd_versus_desc')
   })
   .addStringOption(option =>
     option
       .setName('player2')
-      .setDescription('Second osu! player to compare against')
+      .setDescription(t('en', 'cmd_versus_player2'))
       .setDescriptionLocalizations({
-        id: 'Pemain osu! kedua yang ingin ditantang'
+        id: t('id', 'cmd_versus_player2')
       })
       .setRequired(true)
   )
   .addStringOption(option =>
     option
       .setName('player1')
-      .setDescription('First osu! player (defaults to your linked account)')
+      .setDescription(t('en', 'cmd_versus_player1'))
       .setDescriptionLocalizations({
-        id: 'Pemain osu! pertama (default: akun kamu yang terhubung)'
+        id: t('id', 'cmd_versus_player1')
       })
       .setRequired(false)
   )
   .addStringOption(option =>
     option
       .setName('beatmap')
-      .setDescription('Beatmap link or ID (optional, compares profiles if omitted)')
+      .setDescription(t('en', 'cmd_versus_beatmap'))
       .setDescriptionLocalizations({
-        id: 'Link atau ID beatmap (opsional, membandingkan profil jika kosong)'
+        id: t('id', 'cmd_versus_beatmap')
       })
       .setRequired(false)
   );
 
 const vsCommand = new SlashCommandBuilder()
   .setName('vs')
-  .setDescription('Compare two players head-to-head (scores on beatmap or profiles)')
+  .setDescription(t('en', 'cmd_versus_desc'))
   .setDescriptionLocalizations({
-    id: 'Bandingkan dua pemain secara head-to-head (skor di beatmap atau profil)'
+    id: t('id', 'cmd_versus_desc')
   })
   .addStringOption(option =>
     option
       .setName('player2')
-      .setDescription('Second osu! player to compare against')
+      .setDescription(t('en', 'cmd_versus_player2'))
       .setDescriptionLocalizations({
-        id: 'Pemain osu! kedua yang ingin ditantang'
+        id: t('id', 'cmd_versus_player2')
       })
       .setRequired(true)
   )
   .addStringOption(option =>
     option
       .setName('player1')
-      .setDescription('First osu! player (defaults to your linked account)')
+      .setDescription(t('en', 'cmd_versus_player1'))
       .setDescriptionLocalizations({
-        id: 'Pemain osu! pertama (default: akun kamu yang terhubung)'
+        id: t('id', 'cmd_versus_player1')
       })
       .setRequired(false)
   )
   .addStringOption(option =>
     option
       .setName('beatmap')
-      .setDescription('Beatmap link or ID (optional, compares profiles if omitted)')
+      .setDescription(t('en', 'cmd_versus_beatmap'))
       .setDescriptionLocalizations({
-        id: 'Link atau ID beatmap (opsional, membandingkan profil jika kosong)'
+        id: t('id', 'cmd_versus_beatmap')
       })
       .setRequired(false)
   );
 
 const githubCommand = new SlashCommandBuilder()
   .setName('github')
-  .setDescription('Get the official GitHub repository link of Columbina Bot')
+  .setDescription(t('en', 'cmd_github_desc'))
   .setDescriptionLocalizations({
-    id: 'Dapatkan link repositori GitHub resmi Columbina Bot'
+    id: t('id', 'cmd_github_desc')
   });
 
 const aboutCommand = new SlashCommandBuilder()
   .setName('about')
-  .setDescription('Display detailed information, features, and official links of Columbina Bot')
+  .setDescription(t('en', 'cmd_about_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan informasi lengkap, fitur unggulan, dan tautan resmi Columbina Bot'
+    id: t('id', 'cmd_about_desc')
+  });
+
+const helpCommand = new SlashCommandBuilder()
+  .setName('help')
+  .setDescription(t('en', 'cmd_help_desc'))
+  .setDescriptionLocalizations({
+    id: t('id', 'cmd_help_desc')
   });
 
 const leaderboardCommand = new SlashCommandBuilder()
   .setName('leaderboard')
-  .setDescription('Display Global or Discord Server leaderboard card for an osu! beatmap')
+  .setDescription(t('en', 'cmd_lb_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan kartu leaderboard Global atau Server Discord pada sebuah beatmap osu!'
+    id: t('id', 'cmd_lb_desc')
   })
   .addStringOption(option =>
     option
       .setName('beatmap')
-      .setDescription('osu! beatmap link (e.g. https://osu.ppy.sh/b/12345) or Beatmap ID')
+      .setDescription(t('en', 'cmd_beatmap_input'))
       .setDescriptionLocalizations({
-        id: 'Link beatmap osu! (cth: https://osu.ppy.sh/b/12345) atau Beatmap ID'
+        id: t('id', 'cmd_beatmap_input')
       })
       .setRequired(true)
   )
   .addStringOption(option =>
     option
       .setName('scope')
-      .setDescription('Leaderboard scope: Global Top 50 or Discord Server members')
+      .setDescription(t('en', 'cmd_lb_scope'))
       .setDescriptionLocalizations({
-        id: 'Cakupan leaderboard: Global Top 50 atau member Server Discord ini'
+        id: t('id', 'cmd_lb_scope')
       })
       .setRequired(false)
       .addChoices(
-        { name: '🌐 Global Leaderboard (Default)', value: 'global' },
-        { name: '🏠 Discord Server Leaderboard', value: 'server' }
+        { name: t('en', 'choice_lb_scope_global'), name_localizations: { id: t('id', 'choice_lb_scope_global') }, value: 'global' },
+        { name: t('en', 'choice_lb_scope_server'), name_localizations: { id: t('id', 'choice_lb_scope_server') }, value: 'server' }
       )
   )
   .addStringOption(option =>
     option
       .setName('mods')
-      .setDescription('Filter by mods (e.g. HDDT, +HDDT!, NM)')
+      .setDescription(t('en', 'cmd_lb_mods'))
       .setDescriptionLocalizations({
-        id: 'Filter berdasarkan mods (cth: HDDT, +HDDT!, NM)'
+        id: t('id', 'cmd_lb_mods')
       })
       .setRequired(false)
   )
   .addStringOption(option =>
     option
       .setName('sort')
-      .setDescription('Sort order of leaderboard plays')
+      .setDescription(t('en', 'cmd_lb_sort'))
       .setDescriptionLocalizations({
-        id: 'Urutan skor pada leaderboard'
+        id: t('id', 'cmd_lb_sort')
       })
       .setRequired(false)
       .addChoices(
-        { name: 'Official Score (Default)', value: 'score' },
-        { name: 'Highest PP', value: 'pp' },
-        { name: 'Highest Accuracy', value: 'acc' },
-        { name: 'Highest Combo', value: 'combo' },
-        { name: 'Lowest Misses', value: 'miss' }
+        { name: t('en', 'choice_lb_sort_score'), name_localizations: { id: t('id', 'choice_lb_sort_score') }, value: 'score' },
+        { name: t('en', 'choice_lb_sort_pp'), name_localizations: { id: t('id', 'choice_lb_sort_pp') }, value: 'pp' },
+        { name: t('en', 'choice_lb_sort_acc'), name_localizations: { id: t('id', 'choice_lb_sort_acc') }, value: 'acc' },
+        { name: t('en', 'choice_lb_sort_combo'), name_localizations: { id: t('id', 'choice_lb_sort_combo') }, value: 'combo' },
+        { name: t('en', 'choice_lb_sort_miss'), name_localizations: { id: t('id', 'choice_lb_sort_miss') }, value: 'miss' }
       )
   )
   .addBooleanOption(option =>
     option
       .setName('fc')
-      .setDescription('Show Full Combo plays only')
+      .setDescription(t('en', 'cmd_lb_fc'))
       .setDescriptionLocalizations({
-        id: 'Tampilkan hanya skor Full Combo (FC)'
+        id: t('id', 'cmd_lb_fc')
       })
       .setRequired(false)
   )
   .addStringOption(option =>
     option
       .setName('mode')
-      .setDescription('osu! game mode')
+      .setDescription(t('en', 'cmd_lb_mode'))
       .setDescriptionLocalizations({
-        id: 'Mode permainan osu!'
+        id: t('id', 'cmd_lb_mode')
       })
       .setRequired(false)
       .addChoices(
@@ -637,31 +650,31 @@ const leaderboardCommand = new SlashCommandBuilder()
 
 const servertopCommand = new SlashCommandBuilder()
   .setName('servertop')
-  .setDescription('Display Discord Server Overall PP & Bancho performance leaderboard')
+  .setDescription(t('en', 'cmd_servertop_desc'))
   .setDescriptionLocalizations({
-    id: 'Tampilkan kartu leaderboard Total PP & performa Bancho seluruh member Server Discord ini'
+    id: t('id', 'cmd_servertop_desc')
   })
   .addStringOption(option =>
     option
       .setName('sort')
-      .setDescription('Metric to rank server members by')
+      .setDescription(t('en', 'cmd_servertop_sort'))
       .setDescriptionLocalizations({
-        id: 'Kriteria pengurutan peringkat member server'
+        id: t('id', 'cmd_servertop_sort')
       })
       .setRequired(false)
       .addChoices(
-        { name: 'Total PP (Default)', value: 'pp' },
-        { name: 'Hit Accuracy', value: 'acc' },
-        { name: 'Play Count', value: 'playcount' },
-        { name: 'Play Time', value: 'playtime' }
+        { name: t('en', 'choice_servertop_sort_pp'), name_localizations: { id: t('id', 'choice_servertop_sort_pp') }, value: 'pp' },
+        { name: t('en', 'choice_servertop_sort_acc'), name_localizations: { id: t('id', 'choice_servertop_sort_acc') }, value: 'acc' },
+        { name: t('en', 'choice_servertop_sort_playcount'), name_localizations: { id: t('id', 'choice_servertop_sort_playcount') }, value: 'playcount' },
+        { name: t('en', 'choice_servertop_sort_playtime'), name_localizations: { id: t('id', 'choice_servertop_sort_playtime') }, value: 'playtime' }
       )
   )
   .addStringOption(option =>
     option
       .setName('mode')
-      .setDescription('osu! game mode')
+      .setDescription(t('en', 'cmd_lb_mode'))
       .setDescriptionLocalizations({
-        id: 'Mode permainan osu!'
+        id: t('id', 'cmd_lb_mode')
       })
       .setRequired(false)
       .addChoices(
@@ -738,7 +751,7 @@ function createBeatmapButtons(beatmap, originalInput = null, lang = 'en') {
 
 const STATUS_STATE_FILE = path.join(__dirname, '..', 'data', 'status_state.json');
 const DEFAULT_PRESENCE = ';help | osu! Image Generator ✨';
-const UPDATE_PRESENCE = '✨ v1.6.2 Updated: Lazer Leaderboard Scoring (+CL) & Server Top! | ;help';
+const UPDATE_PRESENCE = '✨ v1.6.3 Updated: Clean & Neat ;about, ;help, ;lb help & ;rl help Embeds! | ;help';
 const UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // 1 minggu (7 hari)
 const MAX_TIMEOUT_MS = 2147483647; // Batas aman 32-bit signed integer untuk setTimeout (~24.8 hari)
 
@@ -838,7 +851,7 @@ client.once(Events.ClientReady, async () => {
 
   // Register Global Slash Commands
   try {
-    console.log('Registering Slash Commands (/link, /unlink, /language, /recent, /recentlist, /top, /leaderboard, /servertop, /beatmap, /showcase, /scorecard, /miniscorecard, /profile, /pcard, /compare, /versus, /vs, /github, /about)...');
+    console.log('Registering Slash Commands (/link, /unlink, /language, /recent, /recentlist, /top, /leaderboard, /servertop, /beatmap, /showcase, /scorecard, /miniscorecard, /profile, /pcard, /compare, /versus, /vs, /github, /about, /help)...');
     await client.application.commands.set([
       linkCommand,
       unlinkCommand,
@@ -858,7 +871,8 @@ client.once(Events.ClientReady, async () => {
       versusCommand,
       vsCommand,
       githubCommand,
-      aboutCommand
+      aboutCommand,
+      helpCommand
     ]);
     console.log('✅ All Slash Commands registered successfully!\n');
   } catch (err) {
@@ -883,6 +897,25 @@ client.on(Events.InteractionCreate, async interaction => {
         embeds: [],
         components: []
       });
+    }
+
+    // Help Interactive Quick-Jump Navigation Buttons (;help <-> ;lb help <-> ;rl help)
+    if (interaction.customId.startsWith(HELP_NAV_PREFIX)) {
+      const btnLang = getUserLanguage(interaction.user.id);
+      const payload = resolveHelpNavPayload(interaction.customId, btnLang);
+      if (!payload) return;
+      try {
+        return await interaction.update(payload);
+      } catch (err) {
+        if (err.code === 50013 || err.message?.includes('Missing Permissions')) {
+          const fallbackText = resolveHelpNavPlainText(interaction.customId, btnLang);
+          if (fallbackText) {
+            return await interaction.reply({ content: fallbackText, ephemeral: true }).catch(() => { });
+          }
+        }
+        console.error('Error updating Help navigation button:', err.message);
+      }
+      return;
     }
 
     // Beatmap Leaderboard Interactive Toggle / Pagination Buttons
@@ -923,7 +956,7 @@ client.on(Events.InteractionCreate, async interaction => {
         const imgBuf = await generateBeatmapLeaderboardCard(lbData.beatmap, lbData.pageScores, {
           lang: btnLang,
           scope: lbData.scope,
-          guildName: interaction.guild?.name || 'Discord Server',
+          guildName: interaction.guild?.name || t(btnLang, 'default_server_name'),
           filterTags,
           currentPage: lbData.currentPage,
           totalPages: lbData.totalPages,
@@ -1038,7 +1071,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     const currentLang = getUserLanguage(interaction.user.id);
-    const currentLangLabel = currentLang === 'id' ? '🇮🇩 Bahasa Indonesia' : '🇬🇧 English (Default)';
+    const currentLangLabel = t(currentLang, currentLang === 'id' ? 'lang_btn_id' : 'lang_btn_en');
 
     const embed = new EmbedBuilder()
       .setColor('#38bdf8')
@@ -1073,14 +1106,16 @@ client.on(Events.InteractionCreate, async interaction => {
       const user = await osuApi.getUser(username);
       linkUser(interaction.user.id, user.id, user.username, interaction.guildId);
       if (interaction.guildId) invalidateGuildMemberCache(interaction.guildId);
-      const rankStr = user.statistics?.global_rank ? ` (Rank: #${user.statistics.global_rank.toLocaleString()})` : '';
+      const rankStr = user.statistics?.global_rank
+        ? t(lang, 'link_rank_suffix', { rank: user.statistics.global_rank.toLocaleString() })
+        : '';
 
       await interaction.editReply({
         content: t(lang, 'link_success', { username: user.username, rank: rankStr })
       });
     } catch (err) {
       await interaction.editReply({
-        content: t(lang, 'link_error', { message: err.message })
+        content: t(lang, 'link_error', { message: formatError(lang, err) })
       });
     }
     return;
@@ -1146,7 +1181,7 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (err) {
       console.error('Error in /recent command:', err);
       await interaction.editReply({
-        content: t(lang, 'recent_error', { message: err.message })
+        content: t(lang, 'recent_error', { message: formatError(lang, err) })
       });
     }
     return;
@@ -1222,7 +1257,7 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (err) {
       console.error('Error in /recentlist command:', err);
       await interaction.editReply({
-        content: t(lang, 'recent_error', { message: err.message })
+        content: t(lang, 'recent_error', { message: formatError(lang, err) })
       });
     }
     return;
@@ -1279,7 +1314,7 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (err) {
       console.error('Error in /top command:', err);
       await interaction.editReply({
-        content: t(lang, 'top_error', { message: err.message })
+        content: t(lang, 'top_error', { message: formatError(lang, err) })
       });
     }
     return;
@@ -1341,7 +1376,7 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (err) {
       console.error(`Error in /${interaction.commandName} command:`, err);
       await interaction.editReply({
-        content: t(lang, 'beatmap_error', { message: err.message })
+        content: t(lang, 'beatmap_error', { message: formatError(lang, err) })
       });
     }
     return;
@@ -1380,7 +1415,7 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (err) {
       console.error('Error in /scorecard command:', err);
       await interaction.editReply({
-        content: t(lang, 'scorecard_error', { message: err.message })
+        content: t(lang, 'scorecard_error', { message: formatError(lang, err) })
       });
     }
     return;
@@ -1437,7 +1472,7 @@ client.on(Events.InteractionCreate, async interaction => {
       } catch (err) {
         console.error('Error in /miniscorecard command (by link):', err);
         await interaction.editReply({
-          content: t(lang, 'scorecard_error', { message: err.message })
+          content: t(lang, 'scorecard_error', { message: formatError(lang, err) })
         });
       }
       return;
@@ -1517,7 +1552,7 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (err) {
       console.error('Error in /miniscorecard command:', err);
       await interaction.editReply({
-        content: t(lang, 'recent_error', { message: err.message })
+        content: t(lang, 'recent_error', { message: formatError(lang, err) })
       });
     }
     return;
@@ -1560,7 +1595,7 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (err) {
       console.error('Error in /profile command:', err);
       return interaction.editReply({
-        content: t(lang, 'profile_error', { message: err.message })
+        content: t(lang, 'profile_error', { message: formatError(lang, err) })
       });
     }
   }
@@ -1595,7 +1630,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const beatmap = await osuApi.resolveBeatmap(parsedBm);
       if (!beatmap?.id) {
         return interaction.editReply({
-          content: t(lang, 'beatmap_error', { message: 'Beatmap not found' })
+          content: t(lang, 'beatmap_error', { message: t(lang, 'beatmap_not_found') })
         });
       }
 
@@ -1627,7 +1662,7 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (err) {
       console.error('Error in /compare command:', err);
       return interaction.editReply({
-        content: t(lang, 'compare_error', { message: err.message })
+        content: t(lang, 'compare_error', { message: formatError(lang, err) })
       });
     }
   }
@@ -1732,7 +1767,7 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (err) {
       console.error('Error in /versus command:', err);
       return interaction.editReply({
-        content: t(lang, 'versus_error', { message: err.message })
+        content: t(lang, 'versus_error', { message: formatError(lang, err) })
       });
     }
   }
@@ -1741,10 +1776,11 @@ client.on(Events.InteractionCreate, async interaction => {
   if (interaction.commandName === 'github') {
     const embed = new EmbedBuilder()
       .setColor('#38bdf8')
+      .setAuthor(getBrandAuthor(lang))
       .setTitle(t(lang, 'github_embed_title'))
       .setDescription(t(lang, 'github_embed_desc'))
       .setThumbnail('https://i.imgur.com/WujKXUK.jpeg')
-      .setFooter({ text: 'Created with ❤️ by @noeltamba & @hyzity' });
+      .setFooter({ text: t(lang, 'github_embed_footer') });
 
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
@@ -1763,6 +1799,11 @@ client.on(Events.InteractionCreate, async interaction => {
   if (interaction.commandName === 'about') {
     const aboutData = createAboutMessage(lang, interaction.client.user?.id);
     return interaction.reply(aboutData);
+  }
+
+  // 14b. Handle /help command
+  if (interaction.commandName === 'help') {
+    return interaction.reply(createHelpMessage(lang));
   }
 
   // 15. Handle /leaderboard command (Global or Discord Server Beatmap Leaderboard)
@@ -1828,7 +1869,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const imageBuffer = await generateBeatmapLeaderboardCard(lbData.beatmap, lbData.pageScores, {
         lang,
         scope: lbData.scope,
-        guildName: interaction.guild?.name || 'Discord Server',
+        guildName: interaction.guild?.name || t(lang, 'default_server_name'),
         filterTags,
         currentPage: lbData.currentPage,
         totalPages: lbData.totalPages,
@@ -1860,7 +1901,7 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (err) {
       console.error('Error in /leaderboard command:', err);
       return interaction.editReply({
-        content: t(lang, 'lb_error', { message: err.message })
+        content: t(lang, 'lb_error', { message: formatError(lang, err) })
       });
     }
   }
@@ -1935,7 +1976,7 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (err) {
       console.error('Error in /servertop command:', err);
       return interaction.editReply({
-        content: t(lang, 'lb_error', { message: err.message })
+        content: t(lang, 'lb_error', { message: formatError(lang, err) })
       });
     }
   }

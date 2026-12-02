@@ -123,9 +123,18 @@ const COMMANDS_DATA = [
     slash: '/about',
     aliases: ';info, ;botinfo',
     category: 'utility',
-    descEn: 'Display official bot information, capability highlights, version notes, and useful links.',
-    descId: 'Tampilkan informasi resmi bot, ringkasan fitur, catatan versi, dan tautan bermanfaat.',
+    descEn: 'Compact executive card with bot highlights, 3-step quick start, and official link buttons.',
+    descId: 'Kartu ringkas berisi fitur utama bot, panduan cepat 3 langkah, dan tombol tautan resmi.',
     example: ';about'
+  },
+  {
+    prefix: ';help',
+    slash: '/help',
+    aliases: ';h, ;commands',
+    category: 'utility',
+    descEn: 'Clean scannable command guide with quick-jump buttons to open ;lb help and ;rl help guides.',
+    descId: 'Panduan perintah yang rapi dengan tombol cepat untuk membuka panduan ;lb help dan ;rl help.',
+    example: ';help'
   },
   {
     prefix: ';github',
@@ -322,6 +331,14 @@ const COMMAND_CHUNKS = {
     titleEn: 'Columbina Bot Information',
     titleId: 'Informasi Columbina Bot'
   },
+  ';help': {
+    type: 'embed',
+    simCmd: ';help',
+    titleEn: 'Command Guide (;help & /help)',
+    titleId: 'Panduan Perintah (;help & /help)',
+    descEn: 'Categorized single-view command guide (Scores, Leaderboards, Profile & Duels, Beatmaps & Account) with interactive buttons to switch directly to `;lb help` and `;rl help`.',
+    descId: 'Panduan perintah rapi berkategori (Skor, Leaderboard, Profil & Duel, Beatmap & Akun) lengkap dengan tombol interaktif untuk berpindah ke `;lb help` dan `;rl help`.'
+  },
   ';github': {
     type: 'embed',
     simCmd: ';github',
@@ -342,7 +359,7 @@ const I18N_WEB = {
     nav_commands: 'Commands',
     nav_guide: 'Quick Start',
     nav_invite: 'Add to Discord',
-    hero_pill: '✨ v1.6.2 Released — Lazer Leaderboard Scoring (+CL), Beatmap & Server Leaderboards',
+    hero_pill: '✨ v1.6.3 Released — Clean & Interactive Help/About Embeds, Lazer Leaderboards (+CL)',
     hero_title: 'Transform Your <span class="bg-gradient-to-r from-rose-400 via-purple-300 to-sky-400 bg-clip-text text-transparent">osu! Journey</span> Into Stunning Visuals',
     hero_desc: 'A next-generation Discord bot crafted to turn raw osu! gameplay metrics into elegant frosted-glass score summaries, portrait profile dashboards, 1v1 showdown duels, and stream-ready mini widgets.',
     hero_btn_invite: 'Add to Discord',
@@ -400,7 +417,7 @@ const I18N_WEB = {
     nav_commands: 'Perintah',
     nav_guide: 'Panduan',
     nav_invite: 'Undang ke Discord',
-    hero_pill: '✨ Rilis v1.6.2 — Skor Leaderboard Mode Lazer (+CL), Leaderboard Beatmap & Server',
+    hero_pill: '✨ Rilis v1.6.3 — Embed Help & About Rapi & Interaktif, Leaderboard Lazer (+CL)',
     hero_title: 'Ubah Perjalanan <span class="bg-gradient-to-r from-rose-400 via-purple-300 to-sky-400 bg-clip-text text-transparent">osu! Kamu</span> Menjadi Visual Menawan',
     hero_desc: 'Bot Discord generasi baru yang dirancang untuk mengubah data gameplay osu! menjadi kartu grafis bertema frosted-glass, dashboard profil portrait, duel 1v1, dan widget mini ringkas.',
     hero_btn_invite: 'Undang ke Discord',
@@ -705,31 +722,40 @@ function openCommandPreview(prefix) {
                 
                 <!-- Simulated Discord Embed Card -->
                 <div class="discord-embed-card p-4 mt-2 space-y-3">
-                  <div class="flex items-center gap-2 text-xs text-slate-400">
-                    <img src="assets/images/logo.jpg" class="w-4 h-4 rounded-full">
-                    <span>Columbina Bot • osu! Companion</span>
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="space-y-1.5 min-w-0">
+                      <div class="flex items-center gap-2 text-xs text-slate-400">
+                        <img src="assets/images/logo.jpg" class="w-4 h-4 rounded-full">
+                        <span>Columbina Bot • osu! Companion</span>
+                      </div>
+                      <h4 class="font-bold text-white text-sm">🌸 Columbina Bot</h4>
+                      <p class="text-xs text-slate-300 leading-relaxed">${isId ? 'Kamu bisa bikin kartu osu! untuk skor, profil, beatmap, perbandingan 1v1, sampai leaderboard global dan server pakai <code>;</code> atau <code>/</code>.' : 'You can make osu! cards for your scores, profiles, beatmaps, 1v1 comparisons, and global or server leaderboards using <code>;</code> or <code>/</code>.'}</p>
+                    </div>
+                    <img src="assets/images/logo.jpg" alt="Columbina Avatar" class="w-14 h-14 rounded-lg object-cover shrink-0 border border-white/10">
                   </div>
-                  <h4 class="font-bold text-white text-sm">🌸 Columbina Bot (v1.6.2)</h4>
-                  <p class="text-xs text-slate-300 leading-relaxed">${isId ? 'Bot Discord visual osu! modern untuk pamer skor estetik, leaderboard beatmap & server, pantau profil skill, dan tanding 1v1.' : 'Modern osu! Discord companion for visual score cards, beatmap & server leaderboards, skill breakdowns, and 1v1 duels.'}</p>
                   
                   <div class="text-xs space-y-1.5 pt-2 border-t border-white/5">
-                    <div class="font-bold text-slate-200">🎮 ${isId ? 'Fitur Utama' : 'Core Features'}</div>
+                    <div class="font-bold text-slate-200">${isId ? 'Fitur Utama' : 'Highlights'}</div>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                      • <b>${isId ? 'Leaderboard Beatmap & Server' : 'Beatmap & Server Leaderboards'}</b> (<code>;lb</code>, <code>;slb</code>, <code>;slb pp</code>)<br>
-                      • <b>${isId ? 'Cek Skor & Recent List' : 'Score & Recent List'}</b> (<code>;m</code>, <code>;r</code>, <code>;rl</code>)<br>
-                      • <b>${isId ? 'Profil Skill' : 'Skill Profile'}</b> (<code>;p</code>)<br>
-                      • <b>${isId ? 'Versus Duel & Compare' : 'Versus Duel & Compare'}</b> (<code>;vs</code>, <code>;c</code>)
+                      • <b>${isId ? 'Skor & Sesi' : 'Scores & Sessions'}</b> — <code>;m</code>, <code>;r</code>, <code>;rl</code> <i>(${isId ? 'daftar 15 skor berfilter' : '15-play filtered list'})</i>, <code>;t</code><br>
+                      • <b>${isId ? 'Leaderboard' : 'Leaderboards'}</b> — <code>;lb</code> <i>(${isId ? 'Top 50 Global' : 'Global Top 50'})</i>, <code>;slb</code> &amp; <code>;slb pp</code> <i>(Server)</i><br>
+                      • <b>${isId ? 'Profil & Duel' : 'Profile & Duels'}</b> — <code>;p</code> <i>(${isId ? 'diagram Aim/Speed/Acc' : 'Aim/Speed/Acc donut'})</i>, <code>;vs</code>, <code>;c</code><br>
+                      • <b>${isId ? 'Beatmap' : 'Beatmaps'}</b> — <code>;b</code> ${isId ? 'lengkap dengan stats mod & link unduh' : 'with modded stats & direct download'}
                     </p>
                   </div>
 
                   <div class="text-xs space-y-1.5 pt-2 border-t border-white/5">
-                    <div class="font-bold text-slate-200">⚡ ${isId ? 'Cara Pakai Cepat' : 'Quick Start'}</div>
-                    <p class="text-slate-300 text-[11px] leading-relaxed font-mono">
-                      1. ;link &lt;username&gt;<br>
-                      2. ;m<br>
-                      3. ;p<br>
-                      4. ;vs &lt;player&gt;
+                    <div class="font-bold text-slate-200">${isId ? 'Mulai Cepat' : 'Quick Start'}</div>
+                    <p class="text-slate-300 text-[11px] leading-relaxed">
+                      <code>1.</code> <code>;link &lt;username&gt;</code> — ${isId ? 'Tautkan akun osu! kamu' : 'Connect your osu! account'}<br>
+                      <code>2.</code> <code>;m</code> ${isId ? 'atau' : 'or'} <code>;r</code> — ${isId ? 'Cek skor terbaru & PP' : 'View your latest score & PP'}<br>
+                      <code>3.</code> <code>;p</code> ${isId ? 'atau' : 'or'} <code>;lb &lt;map&gt;</code> — ${isId ? 'Lihat profil atau leaderboard' : 'Inspect profile or leaderboards'}
                     </p>
+                  </div>
+
+                  <div class="flex items-center gap-2 pt-2 border-t border-white/5 text-[10px] text-slate-400">
+                    <img src="assets/images/logo.jpg" class="w-3.5 h-3.5 rounded-full">
+                    <span>${isId ? 'v1.6.3 • Ketik ;help untuk daftar perintah • @noeltamba & @hyzity' : 'v1.6.3 • Type ;help for all commands • @noeltamba & @hyzity'}</span>
                   </div>
                 </div>
 
@@ -737,7 +763,7 @@ function openCommandPreview(prefix) {
                 <div class="mt-3 flex flex-wrap gap-2 text-xs">
                   <span class="px-3 py-1 rounded bg-[#2b2d31] text-white border border-white/5 font-semibold">📨 ${isId ? 'Undang Columbina' : 'Invite Columbina'}</span>
                   <span class="px-3 py-1 rounded bg-[#2b2d31] text-white border border-white/5 font-semibold">🌐 ${isId ? 'Website Resmi' : 'Official Website'}</span>
-                  <span class="px-3 py-1 rounded bg-[#2b2d31] text-white border border-white/5 font-semibold">⭐ GitHub</span>
+                  <span class="px-3 py-1 rounded bg-[#2b2d31] text-white border border-white/5 font-semibold">⭐ ${isId ? 'Buka di GitHub' : 'View on GitHub'}</span>
                 </div>
               </div>
             </div>

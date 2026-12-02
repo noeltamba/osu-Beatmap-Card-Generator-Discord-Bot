@@ -506,20 +506,30 @@ function formatLeaderboardFilterTags(opts = {}, lang = 'en') {
     }
   }
 
-  if (opts.fc === true) tags.push('FC ONLY');
-  if (opts.fc === false) tags.push('NO FC');
+  if (opts.fc === true) tags.push(isId ? 'HANYA FC' : 'FC ONLY');
+  if (opts.fc === false) tags.push(isId ? 'TANPA FC' : 'NO FC');
 
   const defaultSort = opts.scope === 'server_pp' ? 'pp' : 'score';
   if (opts.sort && opts.sort !== defaultSort) {
-    const sortLabels = {
-      score: 'SCORE',
-      pp: 'PP',
-      acc: 'ACC',
-      combo: 'COMBO',
-      miss: 'MISS',
-      playcount: 'PLAYS',
-      playtime: 'TIME'
-    };
+    const sortLabels = isId
+      ? {
+          score: 'SKOR',
+          pp: 'PP',
+          acc: 'AKURASI',
+          combo: 'KOMBO',
+          miss: 'MISS',
+          playcount: 'MAIN',
+          playtime: 'WAKTU'
+        }
+      : {
+          score: 'SCORE',
+          pp: 'PP',
+          acc: 'ACC',
+          combo: 'COMBO',
+          miss: 'MISS',
+          playcount: 'PLAYS',
+          playtime: 'TIME'
+        };
     const lbl = sortLabels[opts.sort] || opts.sort.toUpperCase();
     tags.push(isId ? `URUT: ${lbl}` : `SORT: ${lbl}`);
   }

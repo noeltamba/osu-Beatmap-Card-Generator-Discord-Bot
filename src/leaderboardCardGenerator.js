@@ -67,14 +67,15 @@ function truncate(ctx, text, maxWidth) {
 }
 
 function formatPlayTime(seconds, lang = 'en') {
-  if (!seconds || seconds <= 0) return '0h';
+  const isId = lang === 'id';
+  if (!seconds || seconds <= 0) return isId ? '0j' : '0h';
   const totalHours = Math.floor(seconds / 3600);
   const days = Math.floor(totalHours / 24);
   const hours = totalHours % 24;
   if (days > 0) {
-    return lang === 'id' ? `${days}h ${hours}j` : `${days}d ${hours}h`;
+    return isId ? `${days}h ${hours}j` : `${days}d ${hours}h`;
   }
-  return `${totalHours}h`;
+  return isId ? `${totalHours}j` : `${totalHours}h`;
 }
 
 function getPodiumStyle(rank) {
@@ -491,7 +492,7 @@ async function generateBeatmapLeaderboardCard(beatmap, scores = [], options = {}
   const lang = options.lang || 'en';
   const isId = lang === 'id';
   const scope = options.scope || 'global';
-  const guildName = options.guildName || 'Discord Server';
+  const guildName = options.guildName || (isId ? 'Server Discord' : 'Discord Server');
   const filterTags = Array.isArray(options.filterTags) ? options.filterTags : [];
   const currentPage = options.currentPage || 1;
   const totalPages = options.totalPages || 1;
@@ -738,7 +739,7 @@ async function generateBeatmapLeaderboardCard(beatmap, scores = [], options = {}
     ctx.font = `600 13px ${FONT_STACK}`;
     ctx.fillStyle = '#94a3b8';
     const emptyMsg = isServer
-      ? (isId ? 'Belum ada member server terhubung yang memiliki skor dengan kriteria ini.' : 'No linked server members have a recorded score matching these filters yet.')
+      ? (isId ? 'Belum ada anggota server terhubung yang punya skor sesuai filter ini.' : 'No linked server members have a recorded score matching these filters yet.')
       : (isId ? 'Tidak ada skor global yang cocok dengan filter ini.' : 'No global top scores matched these filter criteria.');
     ctx.fillText(emptyMsg, tableX + (tableW / 2), emptyY + 29);
   } else {
@@ -780,7 +781,7 @@ async function generateBeatmapLeaderboardCard(beatmap, scores = [], options = {}
     ctx.lineTo(tableX + tableW, pinSepY);
     ctx.stroke();
 
-    const pinTitle = isId ? '★ SKOR TERBAIK KAMU (PERSONAL BEST)' : '★ YOUR PERSONAL BEST';
+    const pinTitle = isId ? '★ SKOR TERBAIK KAMU' : '★ YOUR PERSONAL BEST';
     ctx.font = `bold 10px ${FONT_STACK}`;
     const pinTitleW = ctx.measureText(pinTitle).width + 14;
     const pinTitleX = tableX + 12;
@@ -1132,7 +1133,7 @@ async function generateServerPpLeaderboardCard(guildInfo = {}, users = [], optio
   ctx.textAlign = 'left';
   ctx.font = `bold 23px ${FONT_STACK}`;
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(truncate(ctx, guildInfo.name || 'Discord Server', 520), titleX, headerY + 30);
+  ctx.fillText(truncate(ctx, guildInfo.name || (isId ? 'Server Discord' : 'Discord Server'), 520), titleX, headerY + 30);
 
   const avgPp = users.length > 0
     ? Math.round(users.reduce((sum, u) => sum + Number(u.statistics?.pp || 0), 0) / users.length)
@@ -1220,12 +1221,12 @@ async function generateServerPpLeaderboardCard(guildInfo = {}, users = [], optio
   ctx.fillText('#', cols.rankX, tblHeaderY + 19);
   ctx.textAlign = 'left';
   ctx.fillText(isId ? 'PEMAIN' : 'PLAYER', cols.playerX, tblHeaderY + 19);
-  ctx.fillText('GLOBAL RANK', cols.globalX, tblHeaderY + 19);
+  ctx.fillText(isId ? 'PERINGKAT GLOBAL' : 'GLOBAL RANK', cols.globalX, tblHeaderY + 19);
   ctx.textAlign = 'center';
   ctx.fillText(isId ? 'AKURASI' : 'ACC', cols.accX, tblHeaderY + 19);
-  ctx.fillText('PLAYS', cols.playsX, tblHeaderY + 19);
+  ctx.fillText(isId ? 'MAIN' : 'PLAYS', cols.playsX, tblHeaderY + 19);
   ctx.fillText(isId ? 'WAKTU MAIN' : 'PLAY TIME', cols.timeX, tblHeaderY + 19);
-  ctx.fillText('GRADES', cols.gradesX, tblHeaderY + 19);
+  ctx.fillText(isId ? 'GRADE' : 'GRADES', cols.gradesX, tblHeaderY + 19);
   ctx.textAlign = 'right';
   ctx.fillText('TOTAL PP', cols.ppX, tblHeaderY + 19);
 
@@ -1242,7 +1243,7 @@ async function generateServerPpLeaderboardCard(guildInfo = {}, users = [], optio
     ctx.fillStyle = '#94a3b8';
     ctx.fillText(
       isId
-        ? 'Belum ada member di server ini yang menautkan akun osu! (;link <username>).'
+        ? 'Belum ada anggota di server ini yang menautkan akun osu! (;link <nama>).'
         : 'No members in this Discord server have linked an osu! account yet (;link <username>).',
       tableX + (tableW / 2),
       rowsStartY + 29

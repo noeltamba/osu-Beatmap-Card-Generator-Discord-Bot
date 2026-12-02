@@ -462,10 +462,10 @@ function formatFilterSummaryTags(opts = {}, lang = 'en') {
   const tags = [];
   const isId = lang === 'id';
 
-  if (opts.fc === true) tags.push('FC ONLY');
-  else if (opts.choke === true) tags.push('CHOKE ONLY');
-  else if (opts.fail === true) tags.push(isId ? 'GAGAL SAJA' : 'FAIL ONLY');
-  else if (opts.pass === true) tags.push(isId ? 'LULUS SAJA' : 'PASS ONLY');
+  if (opts.fc === true) tags.push(isId ? 'HANYA FC' : 'FC ONLY');
+  else if (opts.choke === true) tags.push(isId ? 'NYARIS FC' : 'CHOKE ONLY');
+  else if (opts.fail === true) tags.push(isId ? 'HANYA GAGAL' : 'FAIL ONLY');
+  else if (opts.pass === true) tags.push(isId ? 'HANYA LULUS' : 'PASS ONLY');
 
   if (opts.ranked === true) tags.push('RANKED');
   else if (opts.ranked === false) tags.push('UNRANKED');
@@ -479,7 +479,11 @@ function formatFilterSummaryTags(opts = {}, lang = 'en') {
   else if (opts.minGrade) tags.push(`>=${opts.minGrade}`);
 
   if (opts.sort && opts.sort !== 'recent') {
-    tags.push(`SORT: ${opts.sort.toUpperCase()}`);
+    const sortLabels = isId
+      ? { pp: 'PP', acc: 'AKURASI', combo: 'KOMBO', sr: 'SR', score: 'SKOR', miss: 'MISS' }
+      : { pp: 'PP', acc: 'ACC', combo: 'COMBO', sr: 'SR', score: 'SCORE', miss: 'MISS' };
+    const lbl = sortLabels[opts.sort] || opts.sort.toUpperCase();
+    tags.push(isId ? `URUT: ${lbl}` : `SORT: ${lbl}`);
   }
 
   return tags;
