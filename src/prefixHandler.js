@@ -982,6 +982,13 @@ async function handlePrefixCommand(message, osuApi) {
     }
   }
 
+  // 12. Live Session Tracker hint: ;track
+  if (cmd === 'track') {
+    return await message.reply({
+      content: t(lang, 'track_prefix_hint')
+    });
+  }
+
   // Not a recognised prefix command
   return false;
 }

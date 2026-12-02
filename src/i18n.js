@@ -75,6 +75,11 @@ const translations = {
     cmd_lb_mode: 'osu! game mode',
     cmd_servertop_desc: 'Show the Discord server overall PP leaderboard card',
     cmd_servertop_sort: 'Metric to rank server members by',
+    cmd_track_desc: 'Set up or check the Live Gameplay Session Thread Tracker',
+    cmd_track_setup_desc: 'Post the Live Session Control Panel in a designated hub channel (Admin/Mod)',
+    cmd_track_setup_channel: 'Text channel to host the Live Session Control Panel (defaults to current channel)',
+    cmd_track_remove_desc: 'Remove the Live Session Tracker hub from this server (Admin/Mod)',
+    cmd_track_status_desc: 'Check the configured tracking hub and active live sessions in this server',
 
     // Slash Command choice labels
     choice_rl_sort_recent: 'Most Recent (Default)',
@@ -161,6 +166,7 @@ const translations = {
     about_field_features_title: 'Features',
     about_field_features_desc:
       '• **Scores** — `;m`, `;r`, `;rl` *(up to 15 recent plays with filters)*, `;t`\n' +
+      '• **Live Tracker** — `/track` *(personal live session threads with auto-posted cards & summary)*\n' +
       '• **Leaderboards** — `;lb` *(Global Top 50)*, `;slb` & `;slb pp` *(Server)*\n' +
       '• **Profiles & 1v1** — `;p` *(Aim/Speed/Acc breakdown)*, `;vs`, `;c`\n' +
       '• **Beatmaps** — `;b` with modded stats and download link',
@@ -195,8 +201,9 @@ const translations = {
       '`;p [player]` — Profile card with Aim / Speed / Acc breakdown\n' +
       '`;vs <p1> [p2]` — 1v1 comparison on a beatmap or profile\n' +
       '`;c [player]` — Check beatmap PB *(reply to a score)*',
-    help_field_other_title: 'Beatmaps & Account',
+    help_field_other_title: 'Live Tracker, Beatmaps & Account',
     help_field_other_desc:
+      '`/track setup [channel]` / `remove` / `status` — Live gameplay session threads\n' +
       '`;b <link|id> [+mods]` — Beatmap info with modded stats\n' +
       '`;link <user>` / `;unlink` — Link or unlink your osu! account\n' +
       '`;about` / `;github` — Bot info & repository • `/language`',
@@ -289,7 +296,89 @@ const translations = {
     time_minutes_ago: '{mins}m ago',
     time_hours_ago: '{hours}h ago',
     time_days_ago: '{days}d ago',
-    date_locale: 'en-US'
+    date_locale: 'en-US',
+
+    // Live Session Tracker (/track)
+    track_server_only: '❌ Live session tracking can only be used inside a Discord server.',
+    track_admin_only: '❌ You need **Manage Channels** or **Manage Server** permission to configure the live tracker hub.',
+    track_invalid_channel: '❌ Please choose a standard server text channel to host the Live Session Control Panel.',
+    track_missing_perms: '❌ I am missing required permissions in {channel}: **{perms}**.\nPlease grant those permissions and try again.',
+    track_setup_success: '✅ Live Session Control Panel has been posted in {channel}.\nLinked members can now click a button there to start a personal tracking thread.',
+    track_setup_replaced_notice: 'ℹ️ This Live Session Control Panel has been replaced by a newer setup in another channel.',
+    track_remove_none: 'ℹ️ This server does not have a Live Session Tracker hub configured.',
+    track_remove_success: '✅ Live Session Tracker hub has been removed from this server.{endedNote}',
+    track_remove_ended_note: ' ({count} active session(s) were ended cleanly.)',
+    track_removed_panel_notice: 'ℹ️ This Live Session Tracker hub has been removed by a server administrator.',
+    track_hub_title: '🎮 Live osu! Gameplay Session Tracker',
+    track_hub_desc:
+      'Click a preset button below to open your own **Live Session Thread** in this channel.\n' +
+      'Every new play you finish after starting will be posted automatically as a score card, followed by a **Session Summary Card** when your session ends.',
+    track_hub_field_presets_title: 'Session Presets',
+    track_hub_field_presets_desc:
+      '• **5 Plays** / **10 Plays** — Tracks until you finish 5 or 10 plays *(auto-stops after 30 min of inactivity)*\n' +
+      '• **10 Min Session** / **30 Min Session** — Tracks every play until the timer ends',
+    track_hub_field_rules_title: 'How It Works',
+    track_hub_field_rules_desc:
+      '• Link your osu! account first with `/link` or `;link <username>`\n' +
+      '• One active session per player at a time\n' +
+      '• Default settings: **Passed plays only** (`Include Fails: OFF`) and **Mini Score Card** — both can be toggled inside your thread',
+    track_hub_footer: '{version} • Columbina Live Session Tracker',
+    track_btn_plays_5: '5 Plays',
+    track_btn_plays_10: '10 Plays',
+    track_btn_time_10: '10 Min Session',
+    track_btn_time_30: '30 Min Session',
+    track_preset_plays_5: '5 Plays',
+    track_preset_plays_10: '10 Plays',
+    track_preset_time_10: '10 Min Session',
+    track_preset_time_30: '30 Min Session',
+    track_not_linked: '❌ You have not linked your osu! account yet.\nUse `/link username:<name>` or `;link <name>` first, then click a button again.',
+    track_hub_inactive: 'ℹ️ This Live Session Control Panel is no longer active. Ask a server moderator to run `/track setup`.',
+    track_already_active: 'ℹ️ You already have an active live tracking session in {thread}.\nFinish or stop that session before starting a new one.',
+    track_guild_cap_reached: '⚠️ This server already has **{max}** active live sessions running. Please wait for a slot to open up.',
+    track_global_cap_reached: '⚠️ Live tracking is currently at full capacity. Please try again in a moment.',
+    track_start_success: '✅ Your live session thread is ready: {thread}\nPlay osu! now — new plays will be posted there automatically.',
+    track_start_error: '❌ Could not start live tracking session: {message}',
+    track_session_welcome: '🎮 Live tracking started for {mention} (**{username}**). New plays completed from now on will appear below.',
+    track_session_title: 'Live Session — {username}',
+    track_session_status_active: '🟢 Active — Waiting for new plays',
+    track_session_status_ended: '⏹️ Session Ended',
+    track_session_field_player: 'Player',
+    track_session_field_preset: 'Session Mode',
+    track_session_field_progress: 'Progress',
+    track_session_field_settings: 'Settings',
+    track_session_progress_plays: '**{current} / {target}** plays *(auto-stops after 30m AFK)*',
+    track_session_progress_time: '**{current}** play(s) recorded • Ends {endsRelative}',
+    track_session_progress_ended: '**{current}** play(s) recorded • {reason}',
+    track_session_settings_val: 'Include Fails: **{fails}** • Card Style: **{style}**',
+    track_session_footer_active: 'Controls below are restricted to the session owner and server moderators.',
+    track_session_footer_ended: 'This thread has been locked and archived for your session history.',
+    track_val_on: 'ON',
+    track_val_off: 'OFF',
+    track_style_mini: 'Mini',
+    track_style_full: 'Full',
+    track_btn_stop: 'Stop Session',
+    track_btn_fails_on: 'Include Fails: ON',
+    track_btn_fails_off: 'Include Fails: OFF',
+    track_btn_style_mini: 'Card Style: Mini',
+    track_btn_style_full: 'Card Style: Full',
+    track_ctrl_not_found: 'ℹ️ This live tracking session has already ended.',
+    track_ctrl_forbidden: '❌ Only the session owner or a server moderator can control this session.',
+    track_reason_play_limit: 'Play limit reached',
+    track_reason_time_limit: 'Session timer ended',
+    track_reason_afk_timeout: 'Stopped after 30 minutes of inactivity',
+    track_reason_manual_stop: 'Stopped manually',
+    track_reason_hub_removed: 'Tracker hub was removed by an admin',
+    track_reason_unknown: 'Session completed',
+    track_summary_header: '🏁 **Live Session Complete** — **{username}** ({reason})',
+    track_summary_zero_title: '🏁 Session Ended — No Plays Recorded',
+    track_summary_zero_desc: 'No new plays were recorded for **{username}** during this session ({reason}).\nThis thread is now locked and archived.',
+    track_status_title: '📡 Live Session Tracker Status',
+    track_status_no_hub: 'No Live Session Hub is configured in this server yet.\nServer admins/moderators can run `/track setup [channel]` to create one.',
+    track_status_hub_field: 'Configured Hub Channel',
+    track_status_sessions_field: 'Active Live Sessions ({count} / {max})',
+    track_status_no_sessions: 'No active live sessions right now.',
+    track_status_session_line: '• {thread} — **{username}** ({preset}, {progress}) • <@{userId}>',
+    track_prefix_hint: 'ℹ️ Use `/track setup [channel]` (Admin/Mod), `/track remove` (Admin/Mod), or `/track status` to manage Live Gameplay Session Threads.'
   },
   id: {
     // Brand / Common
@@ -367,6 +456,11 @@ const translations = {
     cmd_lb_mode: 'Mode permainan osu!',
     cmd_servertop_desc: 'Tampilkan kartu leaderboard total PP anggota server Discord ini',
     cmd_servertop_sort: 'Kriteria urutan peringkat anggota server',
+    cmd_track_desc: 'Atur atau cek Pelacak Sesi Permainan Langsung di thread',
+    cmd_track_setup_desc: 'Kirim Panel Kontrol Sesi Langsung ke kanal khusus (Admin/Mod)',
+    cmd_track_setup_channel: 'Kanal teks untuk Panel Kontrol Sesi Langsung (bawaan: kanal saat ini)',
+    cmd_track_remove_desc: 'Hapus kanal pusat Pelacak Sesi Langsung dari server ini (Admin/Mod)',
+    cmd_track_status_desc: 'Cek kanal pusat pelacakan dan sesi langsung yang aktif di server ini',
 
     // Slash Command choice labels
     choice_rl_sort_recent: 'Terbaru (Bawaan)',
@@ -453,6 +547,7 @@ const translations = {
     about_field_features_title: 'Fitur',
     about_field_features_desc:
       '• **Skor** — `;m`, `;r`, `;rl` *(hingga 15 skor terakhir dengan filter)*, `;t`\n' +
+      '• **Pelacak Langsung** — `/track` *(thread sesi pribadi dengan kartu skor otomatis & ringkasan)*\n' +
       '• **Leaderboard** — `;lb` *(50 besar global)*, `;slb` & `;slb pp` *(server)*\n' +
       '• **Profil & 1v1** — `;p` *(diagram Aim/Speed/Acc)*, `;vs`, `;c`\n' +
       '• **Beatmap** — `;b` dengan hitungan mod dan tautan unduh',
@@ -487,8 +582,9 @@ const translations = {
       '`;p [pemain]` — Kartu profil dengan diagram Aim / Speed / Acc\n' +
       '`;vs <p1> [p2]` — Perbandingan 1v1 di beatmap atau profil\n' +
       '`;c [pemain]` — Cek skor terbaik di beatmap *(balas pesan skor)*',
-    help_field_other_title: 'Beatmap & Akun',
+    help_field_other_title: 'Pelacak Langsung, Beatmap & Akun',
     help_field_other_desc:
+      '`/track setup [kanal]` / `remove` / `status` — Thread sesi permainan langsung\n' +
       '`;b <tautan|id> [+mod]` — Info beatmap dan hitungan mod\n' +
       '`;link <nama>` / `;unlink` — Tautkan atau lepas akun osu!\n' +
       '`;about` / `;github` — Info bot & repositori • `/language`',
@@ -581,7 +677,89 @@ const translations = {
     time_minutes_ago: '{mins} menit lalu',
     time_hours_ago: '{hours} jam lalu',
     time_days_ago: '{days} hari lalu',
-    date_locale: 'id-ID'
+    date_locale: 'id-ID',
+
+    // Live Session Tracker (/track)
+    track_server_only: '❌ Pelacak sesi langsung hanya bisa dipakai di dalam server Discord.',
+    track_admin_only: '❌ Kamu butuh izin **Kelola Kanal** atau **Kelola Server** untuk mengatur pusat pelacak langsung.',
+    track_invalid_channel: '❌ Pilih kanal teks server biasa untuk menempatkan Panel Kontrol Sesi Langsung.',
+    track_missing_perms: '❌ Bot belum punya izin yang dibutuhkan di {channel}: **{perms}**.\nBerikan izin tersebut lalu coba lagi.',
+    track_setup_success: '✅ Panel Kontrol Sesi Langsung sudah dikirim ke {channel}.\nAnggota yang sudah menautkan akun sekarang bisa menekan tombol di sana untuk membuka thread pelacakan pribadi.',
+    track_setup_replaced_notice: 'ℹ️ Panel Kontrol Sesi Langsung ini sudah digantikan oleh pengaturan baru di kanal lain.',
+    track_remove_none: 'ℹ️ Server ini belum memiliki kanal pusat Pelacak Sesi Langsung.',
+    track_remove_success: '✅ Kanal pusat Pelacak Sesi Langsung sudah dihapus dari server ini.{endedNote}',
+    track_remove_ended_note: ' ({count} sesi aktif telah dihentikan dengan rapi.)',
+    track_removed_panel_notice: 'ℹ️ Kanal pusat Pelacak Sesi Langsung ini telah dihapus oleh pengurus server.',
+    track_hub_title: '🎮 Pelacak Sesi Permainan Langsung osu!',
+    track_hub_desc:
+      'Tekan salah satu tombol di bawah untuk membuka **Thread Sesi Langsung** milikmu di kanal ini.\n' +
+      'Setiap skor baru yang selesai setelah sesi dimulai akan dikirim otomatis sebagai kartu skor, lalu ditutup dengan **Kartu Ringkasan Sesi** saat sesi berakhir.',
+    track_hub_field_presets_title: 'Pilihan Sesi',
+    track_hub_field_presets_desc:
+      '• **5 Permainan** / **10 Permainan** — Melacak hingga 5 atau 10 permainan selesai *(berhenti otomatis jika tidak ada aktivitas 30 menit)*\n' +
+      '• **Sesi 10 Menit** / **Sesi 30 Menit** — Melacak semua permainan hingga waktu habis',
+    track_hub_field_rules_title: 'Cara Kerja',
+    track_hub_field_rules_desc:
+      '• Tautkan akun osu! kamu dulu lewat `/link` atau `;link <nama>`\n' +
+      '• Setiap pemain hanya bisa menjalankan 1 sesi aktif dalam satu waktu\n' +
+      '• Pengaturan awal: **Hanya skor lulus** (`Sertakan Gagal: MATI`) dan **Kartu Skor Mini** — keduanya bisa diubah langsung di dalam thread',
+    track_hub_footer: '{version} • Pelacak Sesi Langsung Columbina',
+    track_btn_plays_5: '5 Permainan',
+    track_btn_plays_10: '10 Permainan',
+    track_btn_time_10: 'Sesi 10 Menit',
+    track_btn_time_30: 'Sesi 30 Menit',
+    track_preset_plays_5: '5 Permainan',
+    track_preset_plays_10: '10 Permainan',
+    track_preset_time_10: 'Sesi 10 Menit',
+    track_preset_time_30: 'Sesi 30 Menit',
+    track_not_linked: '❌ Kamu belum menautkan akun osu!.\nPakai `/link username:<nama>` atau `;link <nama>` dulu, lalu tekan tombol lagi.',
+    track_hub_inactive: 'ℹ️ Panel Kontrol Sesi Langsung ini sudah tidak aktif. Minta pengurus server menjalankan `/track setup`.',
+    track_already_active: 'ℹ️ Kamu masih punya sesi pelacakan aktif di {thread}.\nSelesaikan atau hentikan sesi tersebut dulu sebelum memulai yang baru.',
+    track_guild_cap_reached: '⚠️ Server ini sudah mencapai batas **{max}** sesi aktif bersamaan. Tunggu hingga ada slot kosong.',
+    track_global_cap_reached: '⚠️ Layanan pelacakan langsung sedang penuh. Coba lagi beberapa saat lagi.',
+    track_start_success: '✅ Thread sesi langsung kamu sudah siap: {thread}\nSilakan mulai bermain osu! — skor baru akan muncul otomatis di sana.',
+    track_start_error: '❌ Gagal memulai sesi pelacakan langsung: {message}',
+    track_session_welcome: '🎮 Pelacakan langsung dimulai untuk {mention} (**{username}**). Skor baru yang selesai mulai sekarang akan tampil di bawah.',
+    track_session_title: 'Sesi Langsung — {username}',
+    track_session_status_active: '🟢 Aktif — Menunggu permainan baru',
+    track_session_status_ended: '⏹️ Sesi Selesai',
+    track_session_field_player: 'Pemain',
+    track_session_field_preset: 'Mode Sesi',
+    track_session_field_progress: 'Progres',
+    track_session_field_settings: 'Pengaturan',
+    track_session_progress_plays: '**{current} / {target}** permainan *(berhenti otomatis jika 30 menit tidak aktif)*',
+    track_session_progress_time: '**{current}** permainan tercatat • Berakhir {endsRelative}',
+    track_session_progress_ended: '**{current}** permainan tercatat • {reason}',
+    track_session_settings_val: 'Sertakan Gagal: **{fails}** • Gaya Kartu: **{style}**',
+    track_session_footer_active: 'Tombol di bawah hanya bisa digunakan oleh pemilik sesi dan pengurus server.',
+    track_session_footer_ended: 'Thread ini telah dikunci dan diarsipkan sebagai riwayat sesi.',
+    track_val_on: 'NYALA',
+    track_val_off: 'MATI',
+    track_style_mini: 'Mini',
+    track_style_full: 'Penuh',
+    track_btn_stop: 'Hentikan Sesi',
+    track_btn_fails_on: 'Sertakan Gagal: NYALA',
+    track_btn_fails_off: 'Sertakan Gagal: MATI',
+    track_btn_style_mini: 'Gaya Kartu: Mini',
+    track_btn_style_full: 'Gaya Kartu: Penuh',
+    track_ctrl_not_found: 'ℹ️ Sesi pelacakan langsung ini sudah berakhir.',
+    track_ctrl_forbidden: '❌ Hanya pemilik sesi atau pengurus server yang bisa mengatur sesi ini.',
+    track_reason_play_limit: 'Target permainan tercapai',
+    track_reason_time_limit: 'Waktu sesi berakhir',
+    track_reason_afk_timeout: 'Berhenti otomatis setelah 30 menit tidak aktif',
+    track_reason_manual_stop: 'Dihentikan secara manual',
+    track_reason_hub_removed: 'Kanal pusat pelacak dihapus oleh pengurus',
+    track_reason_unknown: 'Sesi selesai',
+    track_summary_header: '🏁 **Sesi Langsung Selesai** — **{username}** ({reason})',
+    track_summary_zero_title: '🏁 Sesi Selesai — Belum Ada Permainan Tercatat',
+    track_summary_zero_desc: 'Tidak ada skor baru yang tercatat untuk **{username}** selama sesi ini ({reason}).\nThread ini sekarang dikunci dan diarsipkan.',
+    track_status_title: '📡 Status Pelacak Sesi Langsung',
+    track_status_no_hub: 'Belum ada kanal pusat Pelacak Sesi Langsung di server ini.\nPengurus server bisa menjalankan `/track setup [kanal]` untuk membuatnya.',
+    track_status_hub_field: 'Kanal Pusat Terdaftar',
+    track_status_sessions_field: 'Sesi Langsung Aktif ({count} / {max})',
+    track_status_no_sessions: 'Belum ada sesi langsung yang aktif saat ini.',
+    track_status_session_line: '• {thread} — **{username}** ({preset}, {progress}) • <@{userId}>',
+    track_prefix_hint: 'ℹ️ Pakai `/track setup [kanal]` (Admin/Mod), `/track remove` (Admin/Mod), atau `/track status` untuk mengelola Thread Sesi Permainan Langsung.'
   }
 };
 

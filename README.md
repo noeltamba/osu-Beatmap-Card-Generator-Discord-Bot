@@ -8,13 +8,24 @@
   [![Official Website](https://img.shields.io/badge/Official_Website-Visit_Here-f43f5e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://noeltamba.github.io/osu-Beatmap-Card-Generator-Discord-Bot/)
 
 </div>
-# 🎮 osu! Beatmap Card Generator - Release v1.6.3
+# 🎮 osu! Beatmap Card Generator - Release v1.7.0
 
-A high-performance Discord bot generating visually stunning, frosted-glass score, leaderboard, and beatmap cards. Featuring ultra-fast prefix commands (`;`), accurate osu! API v2 / Lazer score modeling, and stream-ready mini widgets.
+A high-performance Discord bot generating visually stunning, frosted-glass score, leaderboard, and beatmap cards. Featuring ultra-fast prefix commands (`;`), live gameplay session thread tracking (`/track`), accurate osu! API v2 / Lazer score modeling, and stream-ready mini widgets.
 
 ---
 
-### ✨ What's New in v1.6.3?
+### ✨ What's New in v1.7.0?
+
+* **📡 Live Gameplay Session Thread Tracker (`/track setup`, `/track remove`, `/track status`)**:
+  * **Dedicated Server Hub Channel**: Server admins/moderators (`Manage Channels` or `Manage Server`) can run `/track setup [channel]` to post a persistent **Live Session Control Panel Embed** in one designated hub channel per server with four session preset buttons: **5 Plays**, **10 Plays**, **10 Min Session**, and **30 Min Session**.
+  * **Self-Serve Personal Public Threads**: Any member who has linked their osu! account (`/link` or `;link`) can click a preset button to open their own Public Thread inside the hub channel (enforcing 1 active live session per user and a per-server concurrency cap).
+  * **Interactive Thread Controls**: Inside each personal thread, the session owner or a server moderator can click **Stop Session**, toggle **Include Fails: OFF / ON** *(default OFF — passed plays only so quick retries don't waste play-count sessions)*, and toggle **Card Style: Mini / Full** *(default Mini Score Card `640×360`)*.
+  * **Rate-Limit-Safe Live Polling & Auto-Cleanup**: Polls osu! API v2 cleanly with zero pre-session backfilling, enforces a **30-minute AFK inactivity auto-stop** on play-count sessions, disables controls on completion, posts a frosted-glass **Session Summary Card** (or clean 0-plays notice), and **Locks & Archives** the thread for tidy history.
+  * **Full Bilingual (`EN` / `ID`) Support**: Pure English (`en`, default) and pure Bahasa Indonesia (`id`) copy across all embeds, buttons, notices, and Session Summary Cards.
+
+---
+
+### 🌟 Release v1.6.3 Highlights
 
 * **✨ Clean & Unified Info & Help Embeds (`;about`, `/about`, `;help`, `/help`, `;lb help`, `;rl help`)**:
   * **Unified Visual Identity**: All info & help embeds now share a consistent Columbina brand header, minimal clean formatting, full English (`en`) & Bahasa Indonesia (`id`) support, and clean plain-text fallbacks when `Embed Links` permissions are missing.

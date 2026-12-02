@@ -12,6 +12,7 @@ const {
   ButtonStyle,
   EmbedBuilder,
   ActivityType,
+  ChannelType,
   Events
 } = require('discord.js');
 
@@ -53,6 +54,11 @@ const {
   resolveHelpNavPlainText
 } = require('./helpEmbeds');
 const { handlePrefixCommand } = require('./prefixHandler');
+const {
+  TrackManager,
+  TRACK_START_PREFIX,
+  TRACK_CTRL_PREFIX
+} = require('./trackManager');
 const {
   getLinkedUser,
   linkUser,
@@ -685,6 +691,53 @@ const servertopCommand = new SlashCommandBuilder()
       )
   );
 
+const trackCommand = new SlashCommandBuilder()
+  .setName('track')
+  .setDescription(t('en', 'cmd_track_desc'))
+  .setDescriptionLocalizations({
+    id: t('id', 'cmd_track_desc')
+  })
+  .addSubcommand(sub =>
+    sub
+      .setName('setup')
+      .setDescription(t('en', 'cmd_track_setup_desc'))
+      .setDescriptionLocalizations({
+        id: t('id', 'cmd_track_setup_desc')
+      })
+      .addChannelOption(option =>
+        option
+          .setName('channel')
+          .setDescription(t('en', 'cmd_track_setup_channel'))
+          .setDescriptionLocalizations({
+            id: t('id', 'cmd_track_setup_channel')
+          })
+          .addChannelTypes(ChannelType.GuildText)
+          .setRequired(false)
+      )
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName('remove')
+      .setDescription(t('en', 'cmd_track_remove_desc'))
+      .setDescriptionLocalizations({
+        id: t('id', 'cmd_track_remove_desc')
+      })
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName('status')
+      .setDescription(t('en', 'cmd_track_status_desc'))
+      .setDescriptionLocalizations({
+        id: t('id', 'cmd_track_status_desc')
+      })
+  );
+
+const trackManager = new TrackManager({
+  client,
+  osuApi,
+  createScoreButtons
+});
+
 function createScoreButtons(score, originalInput = null, lang = 'en') {
   const row = new ActionRowBuilder();
   const beatmap = score.beatmap || {};
@@ -751,7 +804,7 @@ function createBeatmapButtons(beatmap, originalInput = null, lang = 'en') {
 
 const STATUS_STATE_FILE = path.join(__dirname, '..', 'data', 'status_state.json');
 const DEFAULT_PRESENCE = ';help | osu! Image Generator ✨';
-const UPDATE_PRESENCE = '✨ v1.6.3 Updated: Clean & Neat ;about, ;help, ;lb help & ;rl help Embeds! | ;help';
+const UPDATE_PRESENCE = '✨ v1.7.0 Updated: Live Gameplay Session Thread Tracker (/track) & Session Summary Cards! | ;help';
 const UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // 1 minggu (7 hari)
 const MAX_TIMEOUT_MS = 2147483647; // Batas aman 32-bit signed integer untuk setTimeout (~24.8 hari)
 
@@ -849,9 +902,12 @@ client.once(Events.ClientReady, async () => {
   // Atur status profil bot (mendukung 12 jam update status kemudian kembali ke default)
   setupBotPresence(client);
 
+  // Start Live Gameplay Session Thread Tracker scheduler
+  trackManager.start();
+
   // Register Global Slash Commands
   try {
-    console.log('Registering Slash Commands (/link, /unlink, /language, /recent, /recentlist, /top, /leaderboard, /servertop, /beatmap, /showcase, /scorecard, /miniscorecard, /profile, /pcard, /compare, /versus, /vs, /github, /about, /help)...');
+    console.log('Registering Slash Commands (/link, /unlink, /language, /recent, /recentlist, /top, /leaderboard, /servertop, /track, /beatmap, /showcase, /scorecard, /miniscorecard, /profile, /pcard, /compare, /versus, /vs, /github, /about, /help)...');
     await client.application.commands.set([
       linkCommand,
       unlinkCommand,
@@ -861,6 +917,7 @@ client.once(Events.ClientReady, async () => {
       topCommand,
       leaderboardCommand,
       servertopCommand,
+      trackCommand,
       beatmapCommand,
       showcaseCommand,
       scorecardCommand,
@@ -880,6 +937,10 @@ client.once(Events.ClientReady, async () => {
   }
 });
 
+client.on(Events.ThreadDelete, thread => {
+  trackManager.handleThreadDelete(thread);
+});
+
 // Handle Interactions (Slash Commands & Buttons)
 client.on(Events.InteractionCreate, async interaction => {
   if (interaction.guildId && interaction.user?.id) {
@@ -897,6 +958,16 @@ client.on(Events.InteractionCreate, async interaction => {
         embeds: [],
         components: []
       });
+    }
+
+    // Live Gameplay Session Thread Tracker Buttons (Hub presets & Thread controls)
+    if (interaction.customId.startsWith(TRACK_START_PREFIX) || interaction.customId.startsWith(TRACK_CTRL_PREFIX)) {
+      try {
+        return await trackManager.handleButtonInteraction(interaction);
+      } catch (err) {
+        console.error('Error handling track button interaction:', err.message);
+      }
+      return;
     }
 
     // Help Interactive Quick-Jump Navigation Buttons (;help <-> ;lb help <-> ;rl help)
@@ -1978,6 +2049,23 @@ client.on(Events.InteractionCreate, async interaction => {
       return interaction.editReply({
         content: t(lang, 'lb_error', { message: formatError(lang, err) })
       });
+    }
+  }
+
+  // 17. Handle /track command (Live Gameplay Session Thread Tracker)
+  if (interaction.commandName === 'track') {
+    try {
+      return await trackManager.handleTrackCommand(interaction);
+    } catch (err) {
+      console.error('Error in /track command:', err);
+      const replyPayload = {
+        content: t(lang, 'track_start_error', { message: formatError(lang, err) }),
+        ephemeral: true
+      };
+      if (interaction.deferred || interaction.replied) {
+        return interaction.editReply({ content: replyPayload.content }).catch(() => {});
+      }
+      return interaction.reply(replyPayload).catch(() => {});
     }
   }
 });

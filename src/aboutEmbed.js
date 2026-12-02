@@ -6,7 +6,7 @@ const {
 } = require('discord.js');
 const { t } = require('./i18n');
 
-const BOT_VERSION = 'v1.6.3';
+const BOT_VERSION = 'v1.7.0';
 const DEFAULT_CLIENT_ID = '1562307139274416178';
 const BOT_AVATAR_URL = 'https://i.imgur.com/WujKXUK.jpeg';
 const GITHUB_REPO_URL = 'https://github.com/noeltamba/osu-Beatmap-Card-Generator-Discord-Bot';

@@ -2,6 +2,15 @@
 
 const COMMANDS_DATA = [
   {
+    prefix: '/track',
+    slash: '/track setup|remove|status',
+    aliases: ';track',
+    category: 'score',
+    descEn: 'Live Gameplay Session Thread Tracker: set up one hub channel with 5/10 Plays & 10/30 Min preset buttons, auto-posted score cards, and a frosted-glass Session Summary Card.',
+    descId: 'Pelacak Sesi Permainan Langsung di thread: atur satu kanal pusat dengan tombol 5/10 Permainan & 10/30 Menit, kartu skor otomatis, dan Kartu Ringkasan Sesi frosted-glass.',
+    example: '/track setup #live-sessions'
+  },
+  {
     prefix: ';lb',
     slash: '/leaderboard',
     aliases: ';glb, ;leaderboard',
@@ -359,7 +368,7 @@ const I18N_WEB = {
     nav_commands: 'Commands',
     nav_guide: 'Quick Start',
     nav_invite: 'Add to Discord',
-    hero_pill: '✨ v1.6.3 Released — Clean & Interactive Help/About Embeds, Lazer Leaderboards (+CL)',
+    hero_pill: '✨ v1.7.0 Released — Live Gameplay Session Thread Tracker (/track) & Session Summary Cards',
     hero_title: 'Transform Your <span class="bg-gradient-to-r from-rose-400 via-purple-300 to-sky-400 bg-clip-text text-transparent">osu! Journey</span> Into Stunning Visuals',
     hero_desc: 'A next-generation Discord bot crafted to turn raw osu! gameplay metrics into elegant frosted-glass score summaries, portrait profile dashboards, 1v1 showdown duels, and stream-ready mini widgets.',
     hero_btn_invite: 'Add to Discord',
@@ -417,7 +426,7 @@ const I18N_WEB = {
     nav_commands: 'Perintah',
     nav_guide: 'Panduan',
     nav_invite: 'Undang ke Discord',
-    hero_pill: '✨ Rilis v1.6.3 — Embed Help & About Rapi & Interaktif, Leaderboard Lazer (+CL)',
+    hero_pill: '✨ Rilis v1.7.0 — Pelacak Sesi Permainan Langsung di Thread (/track) & Kartu Ringkasan Sesi',
     hero_title: 'Ubah Perjalanan <span class="bg-gradient-to-r from-rose-400 via-purple-300 to-sky-400 bg-clip-text text-transparent">osu! Kamu</span> Menjadi Visual Menawan',
     hero_desc: 'Bot Discord generasi baru yang dirancang untuk mengubah data gameplay osu! menjadi kartu grafis bertema frosted-glass, dashboard profil portrait, duel 1v1, dan widget mini ringkas.',
     hero_btn_invite: 'Undang ke Discord',
@@ -755,7 +764,7 @@ function openCommandPreview(prefix) {
 
                   <div class="flex items-center gap-2 pt-2 border-t border-white/5 text-[10px] text-slate-400">
                     <img src="assets/images/logo.jpg" class="w-3.5 h-3.5 rounded-full">
-                    <span>${isId ? 'v1.6.3 • Ketik ;help untuk daftar perintah • @noeltamba & @hyzity' : 'v1.6.3 • Type ;help for all commands • @noeltamba & @hyzity'}</span>
+                    <span>${isId ? 'v1.7.0 • Ketik ;help untuk daftar perintah • @noeltamba & @hyzity' : 'v1.7.0 • Type ;help for all commands • @noeltamba & @hyzity'}</span>
                   </div>
                 </div>
 
