@@ -8,6 +8,7 @@ const { t } = require('./i18n');
 
 const BOT_VERSION = 'v1.7.0';
 const DEFAULT_CLIENT_ID = '1562307139274416178';
+const BOT_PERMISSIONS = '326417894464'; // Includes CreatePublicThreads + ManageThreads for v1.7.0 /track
 const BOT_AVATAR_URL = 'https://i.imgur.com/WujKXUK.jpeg';
 const GITHUB_REPO_URL = 'https://github.com/noeltamba/osu-Beatmap-Card-Generator-Discord-Bot';
 const OFFICIAL_WEBSITE_URL = 'https://noeltamba.github.io/osu-Beatmap-Card-Generator-Discord-Bot/';
@@ -27,10 +28,11 @@ function getBrandAuthor(lang = 'en') {
 
 const BRAND_AUTHOR = getBrandAuthor('en');
 
-function getAboutLinks(botId = null) {
+function getAboutLinks(botId = null, guildId = null) {
   const targetId = botId || DEFAULT_CLIENT_ID;
+  const guildParam = guildId ? `&guild_id=${encodeURIComponent(String(guildId))}` : '';
   return {
-    inviteUrl: `https://discord.com/oauth2/authorize?client_id=${targetId}&permissions=274878286912&integration_type=0&scope=applications.commands+bot`,
+    inviteUrl: `https://discord.com/oauth2/authorize?client_id=${targetId}&permissions=${BOT_PERMISSIONS}&integration_type=0&scope=applications.commands+bot${guildParam}`,
     githubUrl: GITHUB_REPO_URL,
     websiteUrl: OFFICIAL_WEBSITE_URL
   };
@@ -114,12 +116,14 @@ function createAboutPlainText(lang = 'en', botId = null) {
 module.exports = {
   BOT_VERSION,
   DEFAULT_CLIENT_ID,
+  BOT_PERMISSIONS,
   BOT_AVATAR_URL,
   GITHUB_REPO_URL,
   OFFICIAL_WEBSITE_URL,
   EMBED_COLORS,
   BRAND_AUTHOR,
   getBrandAuthor,
+  getAboutLinks,
   createAboutMessage,
   createAboutPlainText
 };

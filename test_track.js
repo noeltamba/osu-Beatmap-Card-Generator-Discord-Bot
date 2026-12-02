@@ -329,6 +329,28 @@ test('3. Admin permissions & /track setup, status, remove flow', async () => {
     assert.equal(nonAdminSetup.replies[0].payload.ephemeral, true);
     assert.match(nonAdminSetup.replies[0].payload.content, /Manage Channels/);
 
+    // Missing ManageThreads returns ephemeral Permission Update Embed + Re-authorize link button
+    const restrictedCh = env.createMockTextChannel('hub-ch-restricted', [
+      PermissionsBitField.Flags.ViewChannel,
+      PermissionsBitField.Flags.SendMessages,
+      PermissionsBitField.Flags.EmbedLinks,
+      PermissionsBitField.Flags.AttachFiles,
+      PermissionsBitField.Flags.CreatePublicThreads,
+      PermissionsBitField.Flags.SendMessagesInThreads
+    ]);
+    const missingPermSetup = createMockInteraction({
+      channel: restrictedCh,
+      subcommand: 'setup',
+      memberPermissions: makePerms([PermissionsBitField.Flags.ManageChannels])
+    });
+    await manager.handleTrackCommand(missingPermSetup);
+    assert.equal(missingPermSetup.replies[0].payload.ephemeral, true);
+    assert.ok(missingPermSetup.replies[0].payload.embeds[0]);
+    assert.match(missingPermSetup.replies[0].payload.embeds[0].data.title, /v1\.7\.0/);
+    const reauthBtn = missingPermSetup.replies[0].payload.components[0].components[0];
+    assert.match(reauthBtn.data.url, /permissions=326417894464/);
+    assert.match(reauthBtn.data.url, /guild_id=guild-1/);
+
     // Admin with ManageChannels succeeds
     const adminSetup = createMockInteraction({
       channel: hubCh,

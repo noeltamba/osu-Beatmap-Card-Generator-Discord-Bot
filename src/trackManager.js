@@ -12,7 +12,7 @@ const { TrackStore, trimScoreForStorage } = require('./trackStore');
 const { generateMiniScoreCard } = require('./miniScoreCardGenerator');
 const { generateScoreCard } = require('./scoreCardGenerator');
 const { generateSessionSummaryCard } = require('./sessionSummaryCardGenerator');
-const { BOT_VERSION, BOT_AVATAR_URL, getBrandAuthor } = require('./aboutEmbed');
+const { BOT_VERSION, BOT_AVATAR_URL, getBrandAuthor, getAboutLinks } = require('./aboutEmbed');
 const database = require('./database');
 const { t, formatError } = require('./i18n');
 const { getCanonicalBeatmapUrl, getCanonicalScoreUrl } = require('./utils');
@@ -474,11 +474,38 @@ class TrackManager {
       const perms = targetChannel.permissionsFor(botMember);
       const missing = REQUIRED_HUB_PERMS.filter(p => !perms || !perms.has(p.flag)).map(p => p.name);
       if (missing.length > 0) {
+        const { inviteUrl } = getAboutLinks(this.client?.user?.id, interaction.guildId);
+        const permEmbed = new EmbedBuilder()
+          .setColor('#f59e0b')
+          .setAuthor(getBrandAuthor(lang))
+          .setTitle(t(lang, 'track_missing_perms_title', { version: BOT_VERSION }))
+          .setDescription(
+            t(lang, 'track_missing_perms_desc', {
+              version: BOT_VERSION,
+              channel: `<#${targetChannel.id}>`
+            })
+          )
+          .addFields({
+            name: t(lang, 'track_missing_perms_field'),
+            value: missing.map(m => `• **${m}**`).join('\n'),
+            inline: false
+          })
+          .setFooter({
+            text: t(lang, 'track_missing_perms_footer', { version: BOT_VERSION }),
+            iconURL: BOT_AVATAR_URL
+          });
+
+        const permRow = new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setLabel(t(lang, 'track_btn_reauthorize'))
+            .setStyle(ButtonStyle.Link)
+            .setURL(inviteUrl)
+            .setEmoji('🔐')
+        );
+
         return interaction.reply({
-          content: t(lang, 'track_missing_perms', {
-            channel: `<#${targetChannel.id}>`,
-            perms: missing.join(', ')
-          }),
+          embeds: [permEmbed],
+          components: [permRow],
           ephemeral: true
         });
       }

@@ -303,6 +303,13 @@ const translations = {
     track_admin_only: '❌ You need **Manage Channels** or **Manage Server** permission to configure the live tracker hub.',
     track_invalid_channel: '❌ Please choose a standard server text channel to host the Live Session Control Panel.',
     track_missing_perms: '❌ I am missing required permissions in {channel}: **{perms}**.\nPlease grant those permissions and try again.',
+    track_missing_perms_title: 'Permission Update Required ({version})',
+    track_missing_perms_desc:
+      '**{version}** adds the Live Gameplay Session Thread Tracker, which needs updated Discord permissions in {channel}.\n\n' +
+      'Click the button below to re-authorize the bot and grant the required access (no need to kick the bot), then run `/track setup` again.',
+    track_missing_perms_field: 'Missing Permissions',
+    track_missing_perms_footer: '{version} • Re-authorizing keeps all your existing server data intact',
+    track_btn_reauthorize: 'Re-authorize Bot (Grant Access)',
     track_setup_success: '✅ Live Session Control Panel has been posted in {channel}.\nLinked members can now click a button there to start a personal tracking thread.',
     track_setup_replaced_notice: 'ℹ️ This Live Session Control Panel has been replaced by a newer setup in another channel.',
     track_remove_none: 'ℹ️ This server does not have a Live Session Tracker hub configured.',
@@ -684,6 +691,13 @@ const translations = {
     track_admin_only: '❌ Kamu butuh izin **Kelola Kanal** atau **Kelola Server** untuk mengatur pusat pelacak langsung.',
     track_invalid_channel: '❌ Pilih kanal teks server biasa untuk menempatkan Panel Kontrol Sesi Langsung.',
     track_missing_perms: '❌ Bot belum punya izin yang dibutuhkan di {channel}: **{perms}**.\nBerikan izin tersebut lalu coba lagi.',
+    track_missing_perms_title: 'Perlu Pembaruan Izin ({version})',
+    track_missing_perms_desc:
+      '**{version}** menambahkan Pelacak Sesi Permainan Langsung berbasis Thread yang membutuhkan pembaruan izin Discord di {channel}.\n\n' +
+      'Tekan tombol di bawah untuk mengotorisasi ulang bot dan memberikan izin yang dibutuhkan (tidak perlu mengeluarkan bot dari server), lalu jalankan `/track setup` lagi.',
+    track_missing_perms_field: 'Izin yang Kurang',
+    track_missing_perms_footer: '{version} • Mengotorisasi ulang tidak akan menghapus data server yang ada',
+    track_btn_reauthorize: 'Perbarui Izin Bot',
     track_setup_success: '✅ Panel Kontrol Sesi Langsung sudah dikirim ke {channel}.\nAnggota yang sudah menautkan akun sekarang bisa menekan tombol di sana untuk membuka thread pelacakan pribadi.',
     track_setup_replaced_notice: 'ℹ️ Panel Kontrol Sesi Langsung ini sudah digantikan oleh pengaturan baru di kanal lain.',
     track_remove_none: 'ℹ️ Server ini belum memiliki kanal pusat Pelacak Sesi Langsung.',
