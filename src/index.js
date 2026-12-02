@@ -13,6 +13,7 @@ const {
   EmbedBuilder,
   ActivityType,
   ChannelType,
+  MessageType,
   Events
 } = require('discord.js');
 
@@ -57,7 +58,8 @@ const { handlePrefixCommand } = require('./prefixHandler');
 const {
   TrackManager,
   TRACK_START_PREFIX,
-  TRACK_CTRL_PREFIX
+  TRACK_CTRL_PREFIX,
+  TRACK_CFG_PREFIX
 } = require('./trackManager');
 const {
   getLinkedUser,
@@ -947,6 +949,18 @@ client.on(Events.InteractionCreate, async interaction => {
     recordUserGuild(interaction.user.id, interaction.guildId);
   }
 
+  // Handle User Select Menus (Live Session Tracker private thread friend picker)
+  if (interaction.isUserSelectMenu()) {
+    if (interaction.customId.startsWith(TRACK_CFG_PREFIX)) {
+      try {
+        return await trackManager.handleSelectMenuInteraction(interaction);
+      } catch (err) {
+        console.error('Error handling track select menu interaction:', err.message);
+      }
+      return;
+    }
+  }
+
   // Handle Interactive Buttons
   if (interaction.isButton()) {
     if (interaction.customId === 'set_lang_en' || interaction.customId === 'set_lang_id') {
@@ -960,8 +974,12 @@ client.on(Events.InteractionCreate, async interaction => {
       });
     }
 
-    // Live Gameplay Session Thread Tracker Buttons (Hub presets & Thread controls)
-    if (interaction.customId.startsWith(TRACK_START_PREFIX) || interaction.customId.startsWith(TRACK_CTRL_PREFIX)) {
+    // Live Gameplay Session Thread Tracker Buttons (Hub presets, Thread controls & Thread settings)
+    if (
+      interaction.customId.startsWith(TRACK_START_PREFIX) ||
+      interaction.customId.startsWith(TRACK_CTRL_PREFIX) ||
+      interaction.customId.startsWith(TRACK_CFG_PREFIX)
+    ) {
       try {
         return await trackManager.handleButtonInteraction(interaction);
       } catch (err) {
@@ -2072,6 +2090,12 @@ client.on(Events.InteractionCreate, async interaction => {
 
 // Prefix commands (;) & Auto-detect osu! URLs in chat messages
 client.on(Events.MessageCreate, async message => {
+  // Auto-clean Discord's "started a thread" system message inside /track hub channels
+  if (message.type === MessageType.ThreadCreated) {
+    await trackManager.handleHubMessageCreate(message).catch(() => {});
+    return;
+  }
+
   if (message.author.bot) return;
 
   // 0. Check prefix commands starting with ';' (e.g. ;m, ;r, ;rl, ;t, ;b, ;c, ;help)

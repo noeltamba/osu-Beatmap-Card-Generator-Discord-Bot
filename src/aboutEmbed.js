@@ -8,7 +8,7 @@ const { t } = require('./i18n');
 
 const BOT_VERSION = 'v1.7.0';
 const DEFAULT_CLIENT_ID = '1562307139274416178';
-const BOT_PERMISSIONS = '326417894464'; // Includes CreatePublicThreads + ManageThreads for v1.7.0 /track
+const BOT_PERMISSIONS = '395137371200'; // Includes CreatePublicThreads + CreatePrivateThreads + ManageThreads for /track
 const BOT_AVATAR_URL = 'https://i.imgur.com/WujKXUK.jpeg';
 const GITHUB_REPO_URL = 'https://github.com/noeltamba/osu-Beatmap-Card-Generator-Discord-Bot';
 const OFFICIAL_WEBSITE_URL = 'https://noeltamba.github.io/osu-Beatmap-Card-Generator-Discord-Bot/';

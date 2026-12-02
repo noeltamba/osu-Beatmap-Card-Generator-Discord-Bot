@@ -75,7 +75,8 @@ class TrackStore {
     this.dbFile = dbFile;
     this.state = {
       hubs: {},
-      sessions: {}
+      sessions: {},
+      userThreads: {}
     };
     this.load();
   }
@@ -95,15 +96,16 @@ class TrackStore {
         const parsed = JSON.parse(raw);
         this.state = {
           hubs: parsed && typeof parsed.hubs === 'object' && parsed.hubs !== null ? parsed.hubs : {},
-          sessions: parsed && typeof parsed.sessions === 'object' && parsed.sessions !== null ? parsed.sessions : {}
+          sessions: parsed && typeof parsed.sessions === 'object' && parsed.sessions !== null ? parsed.sessions : {},
+          userThreads: parsed && typeof parsed.userThreads === 'object' && parsed.userThreads !== null ? parsed.userThreads : {}
         };
       } else {
-        this.state = { hubs: {}, sessions: {} };
+        this.state = { hubs: {}, sessions: {}, userThreads: {} };
         this.save();
       }
     } catch (err) {
       console.error('[TrackStore] Failed to load track_state.json:', err.message);
-      this.state = { hubs: {}, sessions: {} };
+      this.state = { hubs: {}, sessions: {}, userThreads: {} };
     }
   }
 
@@ -198,6 +200,83 @@ class TrackStore {
       return true;
     }
     return false;
+  }
+
+  // --- Per-User Persistent Thread & Privacy Methods ---
+
+  getUserThreadKey(guildId, discordUserId) {
+    return `${String(guildId)}:${String(discordUserId)}`;
+  }
+
+  getUserThread(guildId, discordUserId) {
+    if (!guildId || !discordUserId) return null;
+    return this.state.userThreads[this.getUserThreadKey(guildId, discordUserId)] || null;
+  }
+
+  getUserThreadByThreadId(threadId) {
+    if (!threadId) return null;
+    const tId = String(threadId);
+    return Object.values(this.state.userThreads).find(
+      r => r && r.threadId === tId
+    ) || null;
+  }
+
+  setUserThread(guildId, discordUserId, data = {}) {
+    if (!guildId || !discordUserId) return null;
+    const gId = String(guildId);
+    const uId = String(discordUserId);
+    const key = this.getUserThreadKey(gId, uId);
+    const existing = this.state.userThreads[key] || {};
+
+    const rawInvited = data.invitedUserIds !== undefined
+      ? data.invitedUserIds
+      : (existing.invitedUserIds || []);
+    const invitedUserIds = [...new Set(
+      (Array.isArray(rawInvited) ? rawInvited : [])
+        .map(id => String(id))
+        .filter(id => id && id !== uId)
+    )];
+
+    const visibility = (data.visibility ?? existing.visibility) === 'private' ? 'private' : 'public';
+
+    const record = {
+      guildId: gId,
+      discordUserId: uId,
+      hubChannelId: data.hubChannelId !== undefined
+        ? (data.hubChannelId ? String(data.hubChannelId) : null)
+        : (existing.hubChannelId || null),
+      threadId: data.threadId !== undefined
+        ? (data.threadId ? String(data.threadId) : null)
+        : (existing.threadId || null),
+      osuUsername: data.osuUsername !== undefined
+        ? (data.osuUsername ? String(data.osuUsername) : null)
+        : (existing.osuUsername || null),
+      visibility,
+      invitedUserIds,
+      updatedAt: new Date().toISOString()
+    };
+
+    this.state.userThreads[key] = record;
+    this.save();
+    return record;
+  }
+
+  clearUserThreadId(guildId, discordUserId) {
+    const existing = this.getUserThread(guildId, discordUserId);
+    if (!existing || !existing.threadId) return false;
+    existing.threadId = null;
+    existing.updatedAt = new Date().toISOString();
+    this.save();
+    return true;
+  }
+
+  clearUserThreadByThreadId(threadId) {
+    const existing = this.getUserThreadByThreadId(threadId);
+    if (!existing) return false;
+    existing.threadId = null;
+    existing.updatedAt = new Date().toISOString();
+    this.save();
+    return true;
   }
 }
 

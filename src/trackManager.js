@@ -3,8 +3,10 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  UserSelectMenuBuilder,
   AttachmentBuilder,
   ChannelType,
+  MessageType,
   ThreadAutoArchiveDuration,
   PermissionsBitField
 } = require('discord.js');
@@ -19,6 +21,7 @@ const { getCanonicalBeatmapUrl, getCanonicalScoreUrl } = require('./utils');
 
 const TRACK_START_PREFIX = 'track_start|';
 const TRACK_CTRL_PREFIX = 'track_ctrl|';
+const TRACK_CFG_PREFIX = 'track_cfg|';
 
 const AFK_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes inactivity timeout for play-count sessions
 const MAX_CONCURRENT_SESSIONS_PER_GUILD = 5;
@@ -77,6 +80,7 @@ const REQUIRED_HUB_PERMS = [
   { flag: PermissionsBitField.Flags.EmbedLinks, name: 'Embed Links' },
   { flag: PermissionsBitField.Flags.AttachFiles, name: 'Attach Files' },
   { flag: PermissionsBitField.Flags.CreatePublicThreads, name: 'Create Public Threads' },
+  { flag: PermissionsBitField.Flags.CreatePrivateThreads, name: 'Create Private Threads' },
   { flag: PermissionsBitField.Flags.SendMessagesInThreads, name: 'Send Messages in Threads' },
   { flag: PermissionsBitField.Flags.ManageThreads, name: 'Manage Threads' }
 ];
@@ -128,9 +132,9 @@ function isTrackAdmin(memberPermissions) {
   );
 }
 
-function canControlSession(userId, memberPermissions, session) {
-  if (!session || !userId) return false;
-  if (String(userId) === String(session.discordUserId)) return true;
+function canManageUserThread(userId, memberPermissions, ownerDiscordUserId) {
+  if (!ownerDiscordUserId || !userId) return false;
+  if (String(userId) === String(ownerDiscordUserId)) return true;
   if (!memberPermissions || typeof memberPermissions.has !== 'function') return false;
   return (
     memberPermissions.has(PermissionsBitField.Flags.ManageChannels) ||
@@ -138,6 +142,11 @@ function canControlSession(userId, memberPermissions, session) {
     memberPermissions.has(PermissionsBitField.Flags.ManageThreads) ||
     memberPermissions.has(PermissionsBitField.Flags.Administrator)
   );
+}
+
+function canControlSession(userId, memberPermissions, session) {
+  if (!session || !userId) return false;
+  return canManageUserThread(userId, memberPermissions, session.discordUserId);
 }
 
 function getScoreKey(score) {
@@ -201,9 +210,18 @@ function buildHubPanelMessage(lang = 'en', disabled = false) {
     )
   );
 
+  const settingsRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${TRACK_CFG_PREFIX}open`)
+      .setLabel(t(lang, 'track_btn_settings'))
+      .setStyle(ButtonStyle.Secondary)
+      .setEmoji('⚙️')
+      .setDisabled(disabled)
+  );
+
   return {
     embeds: [embed],
-    components: [row]
+    components: [row, settingsRow]
   };
 }
 
@@ -234,6 +252,9 @@ function buildSessionStatusMessage(session, options = {}) {
 
   const failsLabel = session.includeFails ? t(lang, 'track_val_on') : t(lang, 'track_val_off');
   const styleLabel = session.cardStyle === 'full' ? t(lang, 'track_style_full') : t(lang, 'track_style_mini');
+  const visibilityLabel = session.visibility === 'private'
+    ? `🔒 ${t(lang, 'track_visibility_private')}`
+    : `🌐 ${t(lang, 'track_visibility_public')}`;
 
   const embed = new EmbedBuilder()
     .setColor(ended ? '#64748b' : '#38bdf8')
@@ -258,7 +279,11 @@ function buildSessionStatusMessage(session, options = {}) {
       },
       {
         name: t(lang, 'track_session_field_settings'),
-        value: t(lang, 'track_session_settings_val', { fails: failsLabel, style: styleLabel }),
+        value: t(lang, 'track_session_settings_val', {
+          fails: failsLabel,
+          style: styleLabel,
+          visibility: visibilityLabel
+        }),
         inline: false
       }
     )
@@ -292,7 +317,175 @@ function buildSessionStatusMessage(session, options = {}) {
       .setDisabled(ended)
   );
 
+  const threadRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${TRACK_CTRL_PREFIX}settings|${session.threadId}`)
+      .setLabel(t(lang, 'track_btn_settings'))
+      .setStyle(ButtonStyle.Secondary)
+      .setEmoji('⚙️')
+      .setDisabled(ended),
+    new ButtonBuilder()
+      .setCustomId(`${TRACK_CTRL_PREFIX}delete|${session.threadId}`)
+      .setLabel(t(lang, 'track_btn_delete_thread'))
+      .setStyle(ButtonStyle.Danger)
+      .setEmoji('🗑️')
+      .setDisabled(ended)
+  );
+
   return {
+    embeds: [embed],
+    components: [row, threadRow]
+  };
+}
+
+function buildThreadSettingsMessage(userRecord, ownerId, lang = 'en', notice = null) {
+  const visibility = userRecord?.visibility === 'private' ? 'private' : 'public';
+  const isPrivate = visibility === 'private';
+  const threadId = userRecord?.threadId || null;
+  const invitedIds = Array.isArray(userRecord?.invitedUserIds) ? userRecord.invitedUserIds : [];
+
+  const visibilityDisplay = isPrivate
+    ? `🔒 **${t(lang, 'track_visibility_private')}**`
+    : `🌐 **${t(lang, 'track_visibility_public')}**`;
+
+  const threadDisplay = threadId
+    ? `<#${threadId}>`
+    : t(lang, 'track_settings_no_thread');
+
+  const friendsDisplay = invitedIds.length > 0
+    ? invitedIds.map(id => `<@${id}>`).join(', ').slice(0, 1024)
+    : t(lang, 'track_settings_no_friends');
+
+  const embed = new EmbedBuilder()
+    .setColor(isPrivate ? '#8b5cf6' : '#38bdf8')
+    .setAuthor(getBrandAuthor(lang))
+    .setTitle(t(lang, 'track_settings_title'))
+    .setDescription(t(lang, 'track_settings_desc'))
+    .addFields(
+      {
+        name: t(lang, 'track_settings_field_thread'),
+        value: threadDisplay,
+        inline: true
+      },
+      {
+        name: t(lang, 'track_settings_field_visibility'),
+        value: visibilityDisplay,
+        inline: true
+      }
+    )
+    .setFooter({
+      text: t(lang, 'track_settings_footer'),
+      iconURL: BOT_AVATAR_URL
+    });
+
+  if (isPrivate) {
+    embed.addFields({
+      name: t(lang, 'track_settings_field_friends'),
+      value: friendsDisplay,
+      inline: false
+    });
+  }
+
+  const targetVis = isPrivate ? 'public' : 'private';
+  const btnRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${TRACK_CFG_PREFIX}vis|${targetVis}|${ownerId}`)
+      .setLabel(t(lang, isPrivate ? 'track_btn_set_public' : 'track_btn_set_private'))
+      .setStyle(ButtonStyle.Primary)
+      .setEmoji(isPrivate ? '🌐' : '🔒'),
+    new ButtonBuilder()
+      .setCustomId(`${TRACK_CFG_PREFIX}delete|${ownerId}`)
+      .setLabel(t(lang, 'track_btn_delete_thread'))
+      .setStyle(ButtonStyle.Danger)
+      .setEmoji('🗑️')
+      .setDisabled(!threadId)
+  );
+
+  const components = [btnRow];
+
+  if (isPrivate) {
+    const addSelect = new UserSelectMenuBuilder()
+      .setCustomId(`${TRACK_CFG_PREFIX}add_friends|${ownerId}`)
+      .setPlaceholder(t(lang, 'track_select_add_friends_placeholder'))
+      .setMinValues(1)
+      .setMaxValues(10);
+    components.push(new ActionRowBuilder().addComponents(addSelect));
+
+    if (invitedIds.length > 0) {
+      const removeSelect = new UserSelectMenuBuilder()
+        .setCustomId(`${TRACK_CFG_PREFIX}remove_friends|${ownerId}`)
+        .setPlaceholder(t(lang, 'track_select_remove_friends_placeholder'))
+        .setMinValues(1)
+        .setMaxValues(Math.min(10, invitedIds.length));
+      components.push(new ActionRowBuilder().addComponents(removeSelect));
+    }
+  }
+
+  return {
+    content: notice || '',
+    embeds: [embed],
+    components
+  };
+}
+
+function buildDeleteConfirmMessage(threadId, ownerId, hasActiveSession, lang = 'en') {
+  const activeWarn = hasActiveSession ? t(lang, 'track_delete_confirm_active_warn') : '';
+  const embed = new EmbedBuilder()
+    .setColor('#ef4444')
+    .setAuthor(getBrandAuthor(lang))
+    .setTitle(t(lang, 'track_delete_confirm_title'))
+    .setDescription(t(lang, 'track_delete_confirm_desc', {
+      thread: `<#${threadId}>`,
+      activeWarn
+    }));
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${TRACK_CFG_PREFIX}delete_confirm|${ownerId}`)
+      .setLabel(t(lang, 'track_btn_confirm_delete'))
+      .setStyle(ButtonStyle.Danger)
+      .setEmoji('🗑️'),
+    new ButtonBuilder()
+      .setCustomId(`${TRACK_CFG_PREFIX}delete_cancel|${ownerId}`)
+      .setLabel(t(lang, 'track_btn_cancel'))
+      .setStyle(ButtonStyle.Secondary)
+  );
+
+  return {
+    content: '',
+    embeds: [embed],
+    components: [row]
+  };
+}
+
+function buildVisibilityConfirmMessage(threadId, targetVisibility, ownerId, lang = 'en') {
+  const visLabel = targetVisibility === 'private'
+    ? t(lang, 'track_visibility_private')
+    : t(lang, 'track_visibility_public');
+
+  const embed = new EmbedBuilder()
+    .setColor('#f59e0b')
+    .setAuthor(getBrandAuthor(lang))
+    .setTitle(t(lang, 'track_vis_switch_confirm_title'))
+    .setDescription(t(lang, 'track_vis_switch_confirm_desc', {
+      thread: `<#${threadId}>`,
+      visibility: visLabel
+    }));
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${TRACK_CFG_PREFIX}vis_confirm|${targetVisibility}|${ownerId}`)
+      .setLabel(t(lang, 'track_btn_confirm_switch'))
+      .setStyle(ButtonStyle.Danger)
+      .setEmoji(targetVisibility === 'private' ? '🔒' : '🌐'),
+    new ButtonBuilder()
+      .setCustomId(`${TRACK_CFG_PREFIX}vis_cancel|${ownerId}`)
+      .setLabel(t(lang, 'track_btn_cancel'))
+      .setStyle(ButtonStyle.Secondary)
+  );
+
+  return {
+    content: '',
     embeds: [embed],
     components: [row]
   };
@@ -607,7 +800,7 @@ class TrackManager {
     return interaction.reply({ embeds: [embed] });
   }
 
-  // --- Button Interaction Handlers ---
+  // --- Button & Select Menu Interaction Handlers ---
 
   async handleButtonInteraction(interaction) {
     const customId = interaction.customId || '';
@@ -621,7 +814,144 @@ class TrackManager {
       const threadId = parts[1];
       return this.handleControlButton(interaction, action, threadId);
     }
+    if (customId.startsWith(TRACK_CFG_PREFIX)) {
+      return this.handleConfigButton(interaction);
+    }
     return false;
+  }
+
+  async handleSelectMenuInteraction(interaction) {
+    const customId = interaction.customId || '';
+    if (!customId.startsWith(TRACK_CFG_PREFIX)) return false;
+
+    const callerLang = this.db.getUserLanguage(interaction.user.id);
+    if (!interaction.guild) {
+      return interaction.reply({ content: t(callerLang, 'track_server_only'), ephemeral: true });
+    }
+
+    const parts = customId.slice(TRACK_CFG_PREFIX.length).split('|');
+    const action = parts[0];
+    const ownerId = parts[1];
+
+    if (action !== 'add_friends' && action !== 'remove_friends') return false;
+
+    if (!canManageUserThread(interaction.user.id, interaction.memberPermissions, ownerId)) {
+      return interaction.reply({
+        content: t(callerLang, 'track_ctrl_forbidden'),
+        ephemeral: true
+      });
+    }
+
+    const currentRecord = this.store.getUserThread(interaction.guildId, ownerId);
+    if (!currentRecord || currentRecord.visibility !== 'private') {
+      const refreshed = buildThreadSettingsMessage(
+        currentRecord,
+        ownerId,
+        callerLang,
+        t(callerLang, 'track_friends_private_only')
+      );
+      return interaction.update(refreshed);
+    }
+
+    const rawValues = Array.isArray(interaction.values) ? interaction.values : [];
+    const validIds = rawValues.filter(uid => {
+      if (!uid || String(uid) === String(ownerId)) return false;
+      const userObj = interaction.users?.get?.(uid);
+      if (userObj && userObj.bot) return false;
+      return true;
+    });
+
+    if (validIds.length === 0) {
+      const refreshed = buildThreadSettingsMessage(
+        currentRecord,
+        ownerId,
+        callerLang,
+        t(callerLang, 'track_friends_none_valid')
+      );
+      return interaction.update(refreshed);
+    }
+
+    const existingInvited = Array.isArray(currentRecord.invitedUserIds) ? [...currentRecord.invitedUserIds] : [];
+    let nextInvited;
+    if (action === 'add_friends') {
+      nextInvited = [...new Set([...existingInvited, ...validIds])];
+    } else {
+      const removeSet = new Set(validIds.map(String));
+      nextInvited = existingInvited.filter(id => !removeSet.has(String(id)));
+    }
+
+    const updatedRecord = this.store.setUserThread(interaction.guildId, ownerId, {
+      invitedUserIds: nextInvited
+    });
+
+    // Sync membership immediately if a private thread already exists
+    if (updatedRecord.threadId) {
+      await this.syncPrivateThreadMembers(
+        updatedRecord.threadId,
+        action === 'add_friends' ? validIds : [],
+        action === 'remove_friends' ? validIds : []
+      );
+    }
+
+    const payload = buildThreadSettingsMessage(
+      updatedRecord,
+      ownerId,
+      callerLang,
+      t(callerLang, 'track_friends_updated')
+    );
+    return interaction.update(payload);
+  }
+
+  async syncPrivateThreadMembers(threadId, addIds = [], removeIds = []) {
+    if (!threadId || (addIds.length === 0 && removeIds.length === 0)) return;
+    const thread = await this.client.channels.fetch(threadId).catch(() => null);
+    if (!thread || thread.type !== ChannelType.PrivateThread) return;
+
+    const wasArchived = Boolean(thread.archived);
+    const wasLocked = Boolean(thread.locked);
+
+    try {
+      if (wasArchived && typeof thread.setArchived === 'function') {
+        await thread.setArchived(false, 'Syncing private thread members').catch(() => {});
+      }
+      if (wasLocked && typeof thread.setLocked === 'function') {
+        await thread.setLocked(false, 'Syncing private thread members').catch(() => {});
+      }
+
+      for (const uid of addIds) {
+        if (thread.members && typeof thread.members.add === 'function') {
+          await thread.members.add(uid).catch(() => {});
+        }
+      }
+      for (const uid of removeIds) {
+        if (thread.members && typeof thread.members.remove === 'function') {
+          await thread.members.remove(uid).catch(() => {});
+        }
+      }
+    } finally {
+      // Restore lock/archive state if thread was inactive before sync
+      const activeSession = this.store.getSession(threadId);
+      if (!activeSession || activeSession.status !== 'active') {
+        if (wasLocked && typeof thread.setLocked === 'function') {
+          await thread.setLocked(true, 'Restoring thread state after member sync').catch(() => {});
+        }
+        if (wasArchived && typeof thread.setArchived === 'function') {
+          await thread.setArchived(true, 'Restoring thread state after member sync').catch(() => {});
+        }
+      }
+    }
+  }
+
+  async resolveVerifiedUserThreadRecord(guildId, ownerId) {
+    const record = this.store.getUserThread(guildId, ownerId);
+    if (!record || !record.threadId) return record;
+
+    const fetched = await this.client.channels.fetch(record.threadId).catch(() => null);
+    if (!fetched) {
+      this.store.clearUserThreadId(guildId, ownerId);
+      return this.store.getUserThread(guildId, ownerId);
+    }
+    return record;
   }
 
   async handleStartButton(interaction, presetKey) {
@@ -707,20 +1037,95 @@ class TrackManager {
       const startedAt = this.now();
       const endsAt = preset.type === 'time' ? startedAt + preset.durationMs : null;
 
-      // 6. Create Public Thread inside the hub channel
+      // 6. Resume existing personal thread if available, otherwise create one (username only)
       const hubChannel = interaction.channel || await this.client.channels.fetch(hub.channelId);
-      const presetShortLabel = t(lang, preset.labelKey);
-      const rawThreadName = `${preset.emoji} ${osuUsername} • ${presetShortLabel}`;
-      const threadName = rawThreadName.slice(0, 100);
+      const threadName = String(osuUsername || 'Player').trim().slice(0, 100) || 'Player';
+      const userRecord = this.store.getUserThread(interaction.guildId, interaction.user.id);
+      const preferredVisibility = userRecord?.visibility === 'private' ? 'private' : 'public';
+      const invitedUserIds = Array.isArray(userRecord?.invitedUserIds) ? userRecord.invitedUserIds : [];
 
-      const thread = await hubChannel.threads.create({
-        name: threadName,
-        type: ChannelType.PublicThread,
-        autoArchiveDuration: ThreadAutoArchiveDuration.OneHour,
-        reason: `Live osu! tracking session for ${osuUsername} (${preset.key})`
+      let thread = null;
+      let resumed = false;
+      let actualVisibility = preferredVisibility;
+
+      if (userRecord?.threadId && userRecord.hubChannelId === hub.channelId) {
+        const existingThread = await this.client.channels.fetch(userRecord.threadId).catch(() => null);
+        if (existingThread && existingThread.parentId === hub.channelId) {
+          // Discord requires unarchiving BEFORE unlocking or renaming an archived thread
+          if (existingThread.archived && typeof existingThread.setArchived === 'function') {
+            await existingThread.setArchived(false, `Resuming live osu! tracking session for ${osuUsername}`);
+          }
+          if (existingThread.locked && typeof existingThread.setLocked === 'function') {
+            await existingThread.setLocked(false, `Resuming live osu! tracking session for ${osuUsername}`);
+          }
+          if (existingThread.name !== threadName && typeof existingThread.setName === 'function') {
+            await existingThread.setName(threadName, `Syncing thread name to ${osuUsername}`).catch(() => {});
+          }
+          if (existingThread.members && typeof existingThread.members.add === 'function') {
+            await existingThread.members.add(interaction.user.id).catch(() => {});
+            if (existingThread.type === ChannelType.PrivateThread) {
+              for (const friendId of invitedUserIds) {
+                await existingThread.members.add(friendId).catch(() => {});
+              }
+            }
+          }
+          thread = existingThread;
+          resumed = true;
+          actualVisibility = existingThread.type === ChannelType.PrivateThread ? 'private' : 'public';
+        }
+      }
+
+      if (!thread) {
+        // Check CreatePrivateThreads permission upfront when creating a private thread
+        if (preferredVisibility === 'private' && typeof hubChannel.permissionsFor === 'function') {
+          const botMember = interaction.guild.members?.me || (this.client?.user ? await interaction.guild.members.fetch(this.client.user.id).catch(() => null) : null);
+          if (botMember) {
+            const perms = hubChannel.permissionsFor(botMember);
+            if (perms && !perms.has(PermissionsBitField.Flags.CreatePrivateThreads)) {
+              return interaction.editReply({
+                content: t(lang, 'track_missing_private_perm')
+              });
+            }
+          }
+        }
+
+        const createOpts = {
+          name: threadName,
+          type: preferredVisibility === 'private' ? ChannelType.PrivateThread : ChannelType.PublicThread,
+          autoArchiveDuration: ThreadAutoArchiveDuration.OneHour,
+          reason: `Live osu! tracking thread for ${osuUsername}`
+        };
+        if (preferredVisibility === 'private') {
+          createOpts.invitable = false;
+        }
+
+        try {
+          thread = await hubChannel.threads.create(createOpts);
+        } catch (createErr) {
+          if (preferredVisibility === 'private' && createErr?.code === 50013) {
+            return interaction.editReply({
+              content: t(lang, 'track_missing_private_perm')
+            });
+          }
+          throw createErr;
+        }
+
+        await thread.members.add(interaction.user.id).catch(() => {});
+        if (preferredVisibility === 'private') {
+          for (const friendId of invitedUserIds) {
+            await thread.members.add(friendId).catch(() => {});
+          }
+        }
+        actualVisibility = preferredVisibility;
+      }
+
+      this.store.setUserThread(interaction.guildId, interaction.user.id, {
+        hubChannelId: hub.channelId,
+        threadId: thread.id,
+        osuUsername,
+        visibility: actualVisibility,
+        invitedUserIds
       });
-
-      await thread.members.add(interaction.user.id).catch(() => {});
 
       const session = {
         id: thread.id,
@@ -738,6 +1143,7 @@ class TrackManager {
         durationMs: preset.durationMs,
         includeFails: false, // Default OFF
         cardStyle: 'mini',   // Default Mini Score Card (640x360)
+        visibility: actualVisibility,
         startedAt,
         endsAt,
         lastActivityAt: startedAt,
@@ -765,7 +1171,7 @@ class TrackManager {
       this.lastPollByThread.set(thread.id, startedAt);
 
       return interaction.editReply({
-        content: t(lang, 'track_start_success', { thread: `<#${thread.id}>` })
+        content: t(lang, resumed ? 'track_resume_success' : 'track_start_success', { thread: `<#${thread.id}>` })
       });
     } catch (err) {
       console.error('[TrackManager] Error starting session:', err);
@@ -811,6 +1217,232 @@ class TrackManager {
       const updated = buildSessionStatusMessage(session, { ended: false });
       return interaction.update(updated);
     }
+
+    if (action === 'settings') {
+      const record = await this.resolveVerifiedUserThreadRecord(session.guildId, session.discordUserId);
+      const payload = buildThreadSettingsMessage(record, session.discordUserId, callerLang);
+      return interaction.reply({ ...payload, ephemeral: true });
+    }
+
+    if (action === 'delete') {
+      const confirmPayload = buildDeleteConfirmMessage(threadId, session.discordUserId, true, callerLang);
+      return interaction.reply({ ...confirmPayload, ephemeral: true });
+    }
+  }
+
+  async handleConfigButton(interaction) {
+    const callerLang = this.db.getUserLanguage(interaction.user.id);
+    if (!interaction.guild) {
+      return interaction.reply({ content: t(callerLang, 'track_server_only'), ephemeral: true });
+    }
+
+    const parts = (interaction.customId || '').slice(TRACK_CFG_PREFIX.length).split('|');
+    const action = parts[0];
+
+    // 1. Open Thread Settings panel from Hub Panel
+    if (action === 'open') {
+      const hub = this.store.getHub(interaction.guildId);
+      if (!hub || hub.channelId !== interaction.channelId) {
+        return interaction.reply({
+          content: t(callerLang, 'track_hub_inactive'),
+          ephemeral: true
+        });
+      }
+
+      const record = await this.resolveVerifiedUserThreadRecord(interaction.guildId, interaction.user.id);
+      const payload = buildThreadSettingsMessage(record, interaction.user.id, callerLang);
+      return interaction.reply({ ...payload, ephemeral: true });
+    }
+
+    // 2. Request visibility switch (track_cfg|vis|<public|private>|<ownerId>)
+    if (action === 'vis') {
+      const targetVis = parts[1] === 'private' ? 'private' : 'public';
+      const ownerId = parts[2];
+      if (!canManageUserThread(interaction.user.id, interaction.memberPermissions, ownerId)) {
+        return interaction.reply({ content: t(callerLang, 'track_ctrl_forbidden'), ephemeral: true });
+      }
+
+      const activeSession = this.store.getActiveSessionByUser(ownerId);
+      if (activeSession && activeSession.guildId === interaction.guildId) {
+        const record = this.store.getUserThread(interaction.guildId, ownerId);
+        return interaction.update(
+          buildThreadSettingsMessage(record, ownerId, callerLang, t(callerLang, 'track_vis_active_session_block'))
+        );
+      }
+
+      const record = await this.resolveVerifiedUserThreadRecord(interaction.guildId, ownerId);
+      if (record?.threadId && record.visibility !== targetVis) {
+        const confirmPayload = buildVisibilityConfirmMessage(record.threadId, targetVis, ownerId, callerLang);
+        return interaction.update(confirmPayload);
+      }
+
+      const updated = this.store.setUserThread(interaction.guildId, ownerId, { visibility: targetVis });
+      const visLabel = targetVis === 'private'
+        ? t(callerLang, 'track_visibility_private')
+        : t(callerLang, 'track_visibility_public');
+      return interaction.update(
+        buildThreadSettingsMessage(updated, ownerId, callerLang, t(callerLang, 'track_vis_switched', { visibility: visLabel }))
+      );
+    }
+
+    // 3. Confirm visibility switch (deletes old thread so next session creates new type)
+    if (action === 'vis_confirm') {
+      const targetVis = parts[1] === 'private' ? 'private' : 'public';
+      const ownerId = parts[2];
+      if (!canManageUserThread(interaction.user.id, interaction.memberPermissions, ownerId)) {
+        return interaction.reply({ content: t(callerLang, 'track_ctrl_forbidden'), ephemeral: true });
+      }
+
+      const activeSession = this.store.getActiveSessionByUser(ownerId);
+      if (activeSession && activeSession.guildId === interaction.guildId) {
+        const record = this.store.getUserThread(interaction.guildId, ownerId);
+        return interaction.update(
+          buildThreadSettingsMessage(record, ownerId, callerLang, t(callerLang, 'track_vis_active_session_block'))
+        );
+      }
+
+      const record = this.store.getUserThread(interaction.guildId, ownerId);
+      const oldThreadId = record?.threadId || null;
+      const updated = this.store.setUserThread(interaction.guildId, ownerId, {
+        visibility: targetVis,
+        threadId: null
+      });
+
+      const visLabel = targetVis === 'private'
+        ? t(callerLang, 'track_visibility_private')
+        : t(callerLang, 'track_visibility_public');
+      const nextPayload = buildThreadSettingsMessage(
+        updated,
+        ownerId,
+        callerLang,
+        t(callerLang, 'track_vis_switched', { visibility: visLabel })
+      );
+
+      // If clicked from inside the thread being deleted, update ephemeral reply BEFORE deleting the channel
+      if (oldThreadId && interaction.channelId === oldThreadId) {
+        await interaction.update(nextPayload);
+        await this.deleteDiscordThreadSafely(oldThreadId, `Switching thread visibility to ${targetVis}`);
+        return;
+      }
+
+      if (oldThreadId) {
+        await this.deleteDiscordThreadSafely(oldThreadId, `Switching thread visibility to ${targetVis}`);
+      }
+      return interaction.update(nextPayload);
+    }
+
+    // 4. Cancel visibility switch
+    if (action === 'vis_cancel') {
+      const ownerId = parts[1];
+      if (!canManageUserThread(interaction.user.id, interaction.memberPermissions, ownerId)) {
+        return interaction.reply({ content: t(callerLang, 'track_ctrl_forbidden'), ephemeral: true });
+      }
+      const record = await this.resolveVerifiedUserThreadRecord(interaction.guildId, ownerId);
+      return interaction.update(
+        buildThreadSettingsMessage(record, ownerId, callerLang, t(callerLang, 'track_vis_switch_cancelled'))
+      );
+    }
+
+    // 5. Open Delete Thread confirmation popup from Thread Settings
+    if (action === 'delete') {
+      const ownerId = parts[1];
+      if (!canManageUserThread(interaction.user.id, interaction.memberPermissions, ownerId)) {
+        return interaction.reply({ content: t(callerLang, 'track_ctrl_forbidden'), ephemeral: true });
+      }
+
+      const record = await this.resolveVerifiedUserThreadRecord(interaction.guildId, ownerId);
+      if (!record?.threadId) {
+        return interaction.update(
+          buildThreadSettingsMessage(record, ownerId, callerLang, t(callerLang, 'track_delete_no_thread'))
+        );
+      }
+
+      const activeSession = this.store.getSession(record.threadId);
+      const hasActive = Boolean(activeSession && activeSession.status === 'active');
+      return interaction.update(buildDeleteConfirmMessage(record.threadId, ownerId, hasActive, callerLang));
+    }
+
+    // 6. Confirm Delete Thread
+    if (action === 'delete_confirm') {
+      const ownerId = parts[1];
+      if (!canManageUserThread(interaction.user.id, interaction.memberPermissions, ownerId)) {
+        return interaction.reply({ content: t(callerLang, 'track_ctrl_forbidden'), ephemeral: true });
+      }
+
+      const record = this.store.getUserThread(interaction.guildId, ownerId);
+      const activeForUser = this.store.getActiveSessionByUser(ownerId);
+      const targetThreadId = record?.threadId || (activeForUser?.guildId === interaction.guildId ? activeForUser.threadId : null);
+
+      if (!targetThreadId) {
+        return interaction.update({
+          content: t(callerLang, 'track_delete_no_thread'),
+          embeds: [],
+          components: []
+        });
+      }
+
+      // Clean up active session & stored threadId
+      if (this.store.getSession(targetThreadId)) {
+        this.store.deleteSession(targetThreadId);
+        this.lastPollByThread.delete(targetThreadId);
+        this.inFlightPolls.delete(targetThreadId);
+      }
+      this.store.clearUserThreadId(interaction.guildId, ownerId);
+
+      // If triggered from inside the thread itself, update the ephemeral confirmation BEFORE deleting the channel
+      if (interaction.channelId === targetThreadId) {
+        await interaction.update({
+          content: t(callerLang, 'track_delete_success'),
+          embeds: [],
+          components: []
+        });
+        await this.deleteDiscordThreadSafely(targetThreadId, 'Deleted by thread owner or moderator');
+        return;
+      }
+
+      try {
+        await this.deleteDiscordThreadSafely(targetThreadId, 'Deleted by thread owner or moderator', true);
+        return interaction.update({
+          content: t(callerLang, 'track_delete_success'),
+          embeds: [],
+          components: []
+        });
+      } catch (err) {
+        return interaction.update({
+          content: t(callerLang, 'track_delete_error', { message: formatError(callerLang, err) }),
+          embeds: [],
+          components: []
+        });
+      }
+    }
+
+    // 7. Cancel Delete Thread
+    if (action === 'delete_cancel') {
+      const ownerId = parts[1];
+      if (!canManageUserThread(interaction.user.id, interaction.memberPermissions, ownerId)) {
+        return interaction.reply({ content: t(callerLang, 'track_ctrl_forbidden'), ephemeral: true });
+      }
+      return interaction.update({
+        content: t(callerLang, 'track_delete_cancelled'),
+        embeds: [],
+        components: []
+      });
+    }
+
+    return false;
+  }
+
+  async deleteDiscordThreadSafely(threadId, reason = 'Deleted via Live Tracker', rethrow = false) {
+    if (!threadId) return;
+    try {
+      const thread = await this.client.channels.fetch(threadId).catch(() => null);
+      if (thread && typeof thread.delete === 'function') {
+        await thread.delete(reason);
+      }
+    } catch (err) {
+      if (rethrow) throw err;
+      console.warn(`[TrackManager] Could not delete thread ${threadId}:`, err.message);
+    }
   }
 
   handleThreadDelete(thread) {
@@ -821,6 +1453,7 @@ class TrackManager {
       this.lastPollByThread.delete(thread.id);
       this.inFlightPolls.delete(thread.id);
     }
+    this.store.clearUserThreadByThreadId(thread.id);
   }
 
   // --- Scheduler & Polling Engine ---
@@ -1104,6 +1737,28 @@ class TrackManager {
       this.endingSessions.delete(tId);
     }
   }
+
+  /**
+   * Auto-delete Discord's automatic "started a thread" system notice inside a configured hub channel
+   * so the Control Panel embed stays clean and uncluttered.
+   */
+  async handleHubMessageCreate(message) {
+    if (!message || !message.guildId || !message.channelId) return false;
+    if (message.type !== MessageType.ThreadCreated) return false;
+
+    const hub = this.store.getHub(message.guildId);
+    if (!hub || String(hub.channelId) !== String(message.channelId)) return false;
+
+    if (this.client?.user?.id && message.author?.id && String(message.author.id) !== String(this.client.user.id)) {
+      return false;
+    }
+
+    if (typeof message.delete === 'function') {
+      await message.delete().catch(() => {});
+      return true;
+    }
+    return false;
+  }
 }
 
 module.exports = {
@@ -1111,15 +1766,20 @@ module.exports = {
   SESSION_PRESETS,
   TRACK_START_PREFIX,
   TRACK_CTRL_PREFIX,
+  TRACK_CFG_PREFIX,
   AFK_TIMEOUT_MS,
   MAX_CONCURRENT_SESSIONS_PER_GUILD,
   MAX_GLOBAL_SESSIONS,
   isTrackAdmin,
+  canManageUserThread,
   canControlSession,
   getScoreKey,
   getScoreTimestampMs,
   buildHubPanelMessage,
   buildSessionStatusMessage,
+  buildThreadSettingsMessage,
+  buildDeleteConfirmMessage,
+  buildVisibilityConfirmMessage,
   buildZeroPlaysSummaryEmbed,
   buildStatusOverviewEmbed
 };
