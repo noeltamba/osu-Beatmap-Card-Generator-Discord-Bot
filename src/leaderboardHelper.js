@@ -374,7 +374,8 @@ function isStableScore(score) {
   ];
   const hasLazerExclusiveMod = (score.mods || []).some(m => {
     const acr = (typeof m === 'string' ? m : m?.acronym || '').toUpperCase();
-    return lazerExclusiveMods.includes(acr) || (typeof m === 'object' && m?.settings != null);
+    const hasCustomSettings = Boolean(typeof m === 'object' && m?.settings != null && Object.keys(m.settings).length > 0);
+    return lazerExclusiveMods.includes(acr) || hasCustomSettings;
   });
   if (hasLazerExclusiveMod) return false;
 
@@ -382,8 +383,7 @@ function isStableScore(score) {
   if (
     stats.slider_tail_hit != null ||
     stats.large_tick_hit != null ||
-    stats.small_tick_hit != null ||
-    stats.legacy_combo_increase != null
+    stats.small_tick_hit != null
   ) {
     return false;
   }

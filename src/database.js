@@ -2,11 +2,14 @@ const fs = require('fs');
 const path = require('path');
 
 const dataDir = path.join(__dirname, '..', 'data');
-const dbFile = path.join(dataDir, 'users.json');
+const dbFile = process.env.OSU_USERS_DB_PATH
+  ? path.resolve(process.env.OSU_USERS_DB_PATH)
+  : path.join(dataDir, 'users.json');
+const dbDir = path.dirname(dbFile);
 
-// Ensure data directory exists
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+// Ensure database directory exists
+if (!fs.existsSync(dbDir)) {
+  fs.mkdirSync(dbDir, { recursive: true });
 }
 
 // In-memory cache for fast lookups
@@ -47,7 +50,8 @@ loadUsers();
  */
 function getLinkedUser(discordId) {
   if (!discordId) return null;
-  return usersCache[String(discordId)] || null;
+  const user = usersCache[String(discordId)];
+  return (user && user.osuId != null) ? user : null;
 }
 
 /**

@@ -141,23 +141,53 @@ async function calculateScorePp(score, beatmap = null) {
 
     const modsInput = score.mods || [];
     const cleanMods = Array.isArray(modsInput)
-      ? modsInput.map(m => typeof m === 'string' ? m.toUpperCase() : (m.acronym || '').toUpperCase()).filter(Boolean)
+      ? modsInput.map(m => typeof m === 'string' ? m.toUpperCase() : (m?.acronym || '').toUpperCase()).filter(Boolean)
       : [];
 
-    // Check for custom clockRate or speed_change in Lazer mod settings
+    // Check for custom clockRate (speed_change) and Difficulty Adjust (DA) settings in Lazer mods
     let customClockRate = null;
+    let daSettings = null;
     if (Array.isArray(modsInput)) {
       for (const m of modsInput) {
-        if (typeof m === 'object' && m?.settings?.speed_change != null) {
-          customClockRate = Number(m.settings.speed_change);
-          break;
+        if (typeof m === 'object' && m !== null) {
+          const acr = (m.acronym || '').toUpperCase();
+          if (m.settings?.speed_change != null && customClockRate == null) {
+            const rate = Number(m.settings.speed_change);
+            if (!isNaN(rate) && rate > 0) {
+              customClockRate = rate;
+            }
+          }
+          if (acr === 'DA' && m.settings) {
+            daSettings = m.settings;
+          }
         }
       }
     }
 
     const isLazer = detectScoreClient(score) === 'lazer';
 
-    const perfOptions = {
+    const applyCustomDiffOptions = (opts) => {
+      if (customClockRate != null && !isNaN(customClockRate)) {
+        opts.clockRate = customClockRate;
+      }
+      if (daSettings) {
+        if (daSettings.circle_size != null && !isNaN(Number(daSettings.circle_size))) {
+          opts.cs = Number(daSettings.circle_size);
+        }
+        if (daSettings.approach_rate != null && !isNaN(Number(daSettings.approach_rate))) {
+          opts.ar = Number(daSettings.approach_rate);
+        }
+        if (daSettings.overall_difficulty != null && !isNaN(Number(daSettings.overall_difficulty))) {
+          opts.od = Number(daSettings.overall_difficulty);
+        }
+        if (daSettings.drain_rate != null && !isNaN(Number(daSettings.drain_rate))) {
+          opts.hp = Number(daSettings.drain_rate);
+        }
+      }
+      return opts;
+    };
+
+    const perfOptions = applyCustomDiffOptions({
       mods: cleanMods,
       combo: score.max_combo || 0,
       accuracy: (score.accuracy != null ? Number(score.accuracy) : 1) * 100,
@@ -168,11 +198,7 @@ async function calculateScorePp(score, beatmap = null) {
       nGeki: nGeki,
       nKatu: nKatu,
       lazer: isLazer
-    };
-
-    if (customClockRate != null && !isNaN(customClockRate)) {
-      perfOptions.clockRate = customClockRate;
-    }
+    });
 
     if (stats.slider_tail_hit != null) perfOptions.sliderEndHits = stats.slider_tail_hit;
     if (stats.large_tick_hit != null) perfOptions.largeTickHits = stats.large_tick_hit;
@@ -190,15 +216,12 @@ async function calculateScorePp(score, beatmap = null) {
     // When a player fails, perf.difficulty?.stars only measures the partial passed objects!
     // We must ensure the beatmap's star rating represents the full beatmap with mods.
     let fullStars = bm.difficulty_rating || 0;
-    if (!fullStars || cleanMods.length > 0 || isFailed) {
+    if (!fullStars || cleanMods.length > 0 || isFailed || customClockRate != null || daSettings != null) {
       try {
-        const diffOptions = {
+        const diffOptions = applyCustomDiffOptions({
           mods: cleanMods,
           lazer: isLazer
-        };
-        if (customClockRate != null && !isNaN(customClockRate)) {
-          diffOptions.clockRate = customClockRate;
-        }
+        });
         const fullDiff = new Difficulty(diffOptions).calculate(map);
         if (fullDiff && fullDiff.stars) {
           fullStars = fullDiff.stars;
@@ -206,7 +229,7 @@ async function calculateScorePp(score, beatmap = null) {
       } catch (_) {}
     }
 
-    const stars = bm.difficulty_rating || fullStars || (isFailed ? 0 : perf.difficulty?.stars) || 0;
+    const stars = fullStars || (isFailed ? 0 : perf.difficulty?.stars) || bm.difficulty_rating || 0;
 
     // Calculate If FC PP if the score is not an FC and didn't fail
     const mapMaxCombo = bm.max_combo || bm.count_max_combo || 0;

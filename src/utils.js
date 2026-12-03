@@ -5,41 +5,49 @@
 function parseBeatmapInput(input) {
   if (!input || typeof input !== 'string') return null;
 
-  const trimmed = input.trim();
+  const trimmed = input.trim().replace(/^<(.+)>$/, '$1').trim();
+
+  // Pattern 4: Raw number ID
+  if (/^\d+$/.test(trimmed)) {
+    return { type: 'beatmap', id: parseInt(trimmed, 10) };
+  }
+
+  // Only match genuine osu.ppy.sh (or old.osu.ppy.sh) URLs
+  const osuPrefix = /^(?:https?:\/\/)?(?:old\.)?osu\.ppy\.sh\//i;
+  if (!osuPrefix.test(trimmed)) {
+    return null;
+  }
+
+  const pathPart = trimmed.replace(osuPrefix, '');
 
   // Pattern 1: https://osu.ppy.sh/beatmapsets/123456#osu/789012 or #taiko/789012 etc.
-  const diffMatchWithMode = trimmed.match(/beatmapsets\/\d+#(?:osu|taiko|fruits|mania)\/(\d+)/i);
+  const diffMatchWithMode = pathPart.match(/^beatmapsets\/\d+\/?#(?:osu|taiko|fruits|mania)\/(\d+)(?:[/?#].*)?$/i);
   if (diffMatchWithMode) {
     return { type: 'beatmap', id: parseInt(diffMatchWithMode[1], 10) };
   }
 
   // Pattern 1b: https://osu.ppy.sh/beatmapsets/123456#789012 (without mode in hash)
-  const diffMatchHash = trimmed.match(/beatmapsets\/\d+#(\d+)/i);
+  const diffMatchHash = pathPart.match(/^beatmapsets\/\d+\/?#(\d+)(?:[/?#].*)?$/i);
   if (diffMatchHash) {
     return { type: 'beatmap', id: parseInt(diffMatchHash[1], 10) };
   }
 
   // Pattern 1c: https://osu.ppy.sh/beatmapsets/123456/789012 (slash instead of hash)
-  const diffMatchSlash = trimmed.match(/beatmapsets\/\d+\/(\d+)/i);
+  const diffMatchSlash = pathPart.match(/^beatmapsets\/\d+\/(\d+)(?:[/?#].*)?$/i);
   if (diffMatchSlash) {
     return { type: 'beatmap', id: parseInt(diffMatchSlash[1], 10) };
   }
 
   // Pattern 2: https://osu.ppy.sh/b/789012 or https://osu.ppy.sh/beatmaps/789012
-  const bMatch = trimmed.match(/(?:beatmaps|b)\/(\d+)/i);
+  const bMatch = pathPart.match(/^(?:beatmaps|b)\/(\d+)(?:[/?#].*)?$/i);
   if (bMatch) {
     return { type: 'beatmap', id: parseInt(bMatch[1], 10) };
   }
 
   // Pattern 3: https://osu.ppy.sh/beatmapsets/123456 or https://osu.ppy.sh/s/123456 (set without diff)
-  const setMatch = trimmed.match(/(?:beatmapsets|s)\/(\d+)/i);
+  const setMatch = pathPart.match(/^(?:beatmapsets|s)\/(\d+)(?:[/?#].*)?$/i);
   if (setMatch) {
     return { type: 'beatmapset', id: parseInt(setMatch[1], 10) };
-  }
-
-  // Pattern 4: Raw number ID
-  if (/^\d+$/.test(trimmed)) {
-    return { type: 'beatmap', id: parseInt(trimmed, 10) };
   }
 
   return null;
@@ -48,23 +56,14 @@ function parseBeatmapInput(input) {
 function extractAllOsuUrls(text) {
   if (!text) return [];
   // Match full osu! URLs including beatmapsets with specific diff, /b/, /s/, /beatmaps/
-  const regex = /https?:\/\/osu\.ppy\.sh\/(?:beatmapsets\/\d+(?:#(?:[a-zA-Z0-9_-]+\/)?\d+|\/\d+)?|b\/\d+|s\/\d+|beatmaps\/\d+)(?:[^\s<>'"`]+)?/gi;
+  const regex = /https?:\/\/(?:old\.)?osu\.ppy\.sh\/(?:beatmapsets\/\d+(?:#(?:[a-zA-Z0-9_-]+\/)?\d+|\/\d+)?|b\/\d+|s\/\d+|beatmaps\/\d+)(?:[^\s<>'"`)\]]+)?/gi;
   const matches = text.match(regex);
   return matches ? [...new Set(matches)] : [];
 }
 
 function parseScoreInput(input) {
   if (!input || typeof input !== 'string') return null;
-  const trimmed = input.trim();
-
-  // Pattern: https://osu.ppy.sh/scores/7265198407 or https://osu.ppy.sh/scores/osu/7265198407
-  const match = trimmed.match(/scores\/(?:([a-z]+)\/)?(\d+)/i);
-  if (match) {
-    return {
-      id: parseInt(match[2], 10),
-      mode: match[1] ? match[1].toLowerCase() : null
-    };
-  }
+  const trimmed = input.trim().replace(/^<(.+)>$/, '$1').trim();
 
   // Raw numeric ID
   if (/^\d+$/.test(trimmed)) {
@@ -74,12 +73,21 @@ function parseScoreInput(input) {
     };
   }
 
+  // Pattern: https://osu.ppy.sh/scores/7265198407 or https://osu.ppy.sh/scores/osu/7265198407
+  const match = trimmed.match(/^(?:https?:\/\/)?(?:old\.)?osu\.ppy\.sh\/scores\/(?:([a-z]+)\/)?(\d+)(?:[/?#].*)?$/i);
+  if (match) {
+    return {
+      id: parseInt(match[2], 10),
+      mode: match[1] ? match[1].toLowerCase() : null
+    };
+  }
+
   return null;
 }
 
 function extractAllScoreUrls(text) {
   if (!text) return [];
-  const regex = /https?:\/\/osu\.ppy\.sh\/scores\/(?:(?:osu|taiko|fruits|mania)\/)?\d+/gi;
+  const regex = /https?:\/\/(?:old\.)?osu\.ppy\.sh\/scores\/(?:(?:osu|taiko|fruits|mania)\/)?\d+/gi;
   const matches = text.match(regex);
   return matches ? [...new Set(matches)] : [];
 }
@@ -523,37 +531,42 @@ function detectScoreClient(score) {
     return 'lazer';
   }
 
-  // 2. Lazer-exclusive mods
+  // 2. Lazer-exclusive mods (exclude 'CL' since Bancho x-api-version 20240101 attaches CL to osu!stable scores)
   const lazerOnlyMods = [
-    'CL', 'DA', 'AC', 'BL', 'MR', 'TP', 'MU', 'NS', 'MG', 'RP',
+    'DA', 'AC', 'BL', 'MR', 'TP', 'MU', 'NS', 'MG', 'RP',
     'AT', 'DF', 'WU', 'WD', 'TC', 'BR', 'SG', 'ST', 'RD', 'AL', 'FF'
   ];
   const mods = score.mods || [];
   const hasLazerMod = mods.some(m => {
     const acronym = (typeof m === 'string' ? m : m?.acronym || '').toUpperCase();
-    return lazerOnlyMods.includes(acronym) || (typeof m === 'object' && m?.settings != null);
+    const hasCustomSettings = Boolean(typeof m === 'object' && m?.settings != null && Object.keys(m.settings).length > 0);
+    return lazerOnlyMods.includes(acronym) || hasCustomSettings;
   });
   if (hasLazerMod) {
     return 'lazer';
   }
 
-  // 3. Lazer-specific slider/tick statistics
+  // 3. Lazer-specific slider/tick statistics (exclude legacy_combo_increase, which is a legacy/stable stat)
   const stats = score.statistics || {};
   if (
     stats.slider_tail_hit != null ||
     stats.large_tick_hit != null ||
-    stats.small_tick_hit != null ||
-    stats.legacy_combo_increase != null
+    stats.small_tick_hit != null
   ) {
     return 'lazer';
   }
 
-  // 4. legacy_score_id explicitly null while score id exists
+  // 4. Explicit legacy_score_id (> 0) without Lazer build_id/mods/stats indicates osu!stable
+  if (score.legacy_score_id != null && Number(score.legacy_score_id) > 0) {
+    return 'stable';
+  }
+
+  // 5. legacy_score_id explicitly null while score id exists
   if (score.legacy_score_id === null && score.id != null) {
     return 'lazer';
   }
 
-  // 5. Standardized 1M score scale
+  // 6. Standardized 1M score scale
   const rawScore = Number(score.total_score ?? score.score ?? 0);
   if (score.total_score != null && rawScore > 0 && rawScore <= 1250000 && (score.classic_total_score || 0) > 1500000) {
     return 'lazer';
@@ -851,7 +864,8 @@ async function extractBeatmapFromMessage(targetMessage, osuApi = null) {
         const sId = matchScore[1];
         try {
           const sc = await osuApi.getScore(sId);
-          if (sc?.beatmap?.id) return sc.beatmap.id;
+          const bmId = sc?.beatmap?.id || sc?.beatmap_id;
+          if (bmId) return bmId;
         } catch (_) {}
       }
     }
@@ -859,37 +873,52 @@ async function extractBeatmapFromMessage(targetMessage, osuApi = null) {
 
   // 2. Check ActionRow Components (Buttons)
   if (targetMessage.components && targetMessage.components.length > 0) {
+    const buttonUrls = [];
     for (const row of targetMessage.components) {
       if (!row.components) continue;
       for (const comp of row.components) {
         const u = comp.url || comp.data?.url || '';
-        if (!u) continue;
+        if (u) buttonUrls.push(u);
+      }
+    }
 
-        // 2A. Direct beatmap link (e.g. https://osu.ppy.sh/b/12345 or /beatmapsets/123#osu/456)
-        const parsedBm = parseBeatmapInput(u);
-        if (parsedBm?.type === 'beatmap' && parsedBm.id) {
-          return parsedBm.id;
+    // Pass 1: Direct beatmap links first (e.g. https://osu.ppy.sh/b/12345 or /beatmapsets/123#osu/456)
+    for (const u of buttonUrls) {
+      const parsedBm = parseBeatmapInput(u);
+      if (parsedBm?.type === 'beatmap' && parsedBm.id) {
+        return parsedBm.id;
+      }
+    }
+
+    // Pass 2: Direct score links (resolves the exact played difficulty, unlike beatmapset/Beatconnect)
+    if (osuApi) {
+      for (const u of buttonUrls) {
+        const parsedScore = parseScoreInput(u);
+        if (parsedScore) {
+          const sId = typeof parsedScore === 'object' ? parsedScore.id : parsedScore;
+          try {
+            const sc = await osuApi.getScore(sId, parsedScore.mode || null);
+            const bmId = sc?.beatmap?.id || sc?.beatmap_id;
+            if (bmId) return bmId;
+          } catch (_) {}
         }
-        if (parsedBm?.type === 'beatmapset' && parsedBm.id && osuApi) {
+      }
+    }
+
+    // Pass 3: Beatmapset links or Beatconnect download links (fallback to set)
+    if (osuApi) {
+      for (const u of buttonUrls) {
+        const parsedBm = parseBeatmapInput(u);
+        if (parsedBm?.type === 'beatmapset' && parsedBm.id) {
           try {
             const resolved = await osuApi.resolveBeatmap(parsedBm);
             if (resolved?.id) return resolved.id;
           } catch (_) {}
         }
 
-        // 2B. Direct score link (e.g. https://osu.ppy.sh/scores/12345)
-        const parsedScore = parseScoreInput(u);
-        if (parsedScore && osuApi) {
-          const sId = typeof parsedScore === 'object' ? parsedScore.id : parsedScore;
-          try {
-            const sc = await osuApi.getScore(sId);
-            if (sc?.beatmap?.id) return sc.beatmap.id;
-          } catch (_) {}
-        }
-
-        // 2C. Beatconnect link (e.g. https://beatconnect.io/b/12345)
-        const matchBc = u.match(/beatconnect\.io\/b\/(\d+)/i);
-        if (matchBc && osuApi) {
+        // Beatconnect link (e.g. https://beatconnect.io/b/12345)
+        const matchBc = u.match(/^https?:\/\/(?:www\.)?beatconnect\.io\/b\/(\d+)/i);
+        if (matchBc) {
           try {
             const resolved = await osuApi.resolveBeatmap({ type: 'beatmapset', id: parseInt(matchBc[1], 10) });
             if (resolved?.id) return resolved.id;
@@ -973,8 +1002,9 @@ async function extractBeatmapFromMessage(targetMessage, osuApi = null) {
         if (p) {
           const sId = typeof p === 'object' ? p.id : p;
           try {
-            const sc = await osuApi.getScore(sId);
-            if (sc?.beatmap?.id) return sc.beatmap.id;
+            const sc = await osuApi.getScore(sId, p.mode || null);
+            const bmId = sc?.beatmap?.id || sc?.beatmap_id;
+            if (bmId) return bmId;
           } catch (_) {}
         }
       }

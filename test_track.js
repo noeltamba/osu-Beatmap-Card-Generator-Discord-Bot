@@ -281,10 +281,10 @@ function createMockInteraction({
   };
 }
 
-test('1. i18n EN & ID key parity and v1.7.0 version sync', () => {
-  assert.equal(BOT_VERSION, 'v1.7.0');
+test('1. i18n EN & ID key parity and v1.7.1 version sync', () => {
+  assert.equal(BOT_VERSION, 'v1.7.1');
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.7.0');
+  assert.equal(pkg.version, '1.7.1');
 
   const enKeys = Object.keys(translations.en).sort();
   const idKeys = Object.keys(translations.id).sort();
@@ -373,7 +373,7 @@ test('3. Admin permissions & /track setup, status, remove flow', async () => {
     await manager.handleTrackCommand(missingPermSetup);
     assert.equal(missingPermSetup.replies[0].payload.ephemeral, true);
     assert.ok(missingPermSetup.replies[0].payload.embeds[0]);
-    assert.match(missingPermSetup.replies[0].payload.embeds[0].data.title, /v1\.7\.0/);
+    assert.match(missingPermSetup.replies[0].payload.embeds[0].data.title, /v1\.7\.1/);
     const reauthBtn = missingPermSetup.replies[0].payload.components[0].components[0];
     assert.match(reauthBtn.data.url, /permissions=395137371200/);
     assert.match(reauthBtn.data.url, /guild_id=guild-1/);

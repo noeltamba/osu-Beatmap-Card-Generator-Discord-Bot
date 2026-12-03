@@ -490,11 +490,15 @@ async function handlePrefixCommand(message, osuApi) {
     }
 
     let beatmapId = null;
+    let resolvedBeatmap = null;
 
     if (specifiedBeatmap) {
       try {
         const resolved = await osuApi.resolveBeatmap(specifiedBeatmap);
-        if (resolved?.id) beatmapId = resolved.id;
+        if (resolved?.id) {
+          beatmapId = resolved.id;
+          resolvedBeatmap = resolved;
+        }
       } catch (_) { }
     }
 
@@ -532,7 +536,7 @@ async function handlePrefixCommand(message, osuApi) {
       const score = await osuApi.getUserBeatmapScore(beatmapId, user.id);
 
       if (!score) {
-        const bm = await osuApi.getBeatmap(beatmapId).catch(() => null);
+        const bm = resolvedBeatmap || await osuApi.getBeatmap(beatmapId).catch(() => null);
         const mapTitle = bm
           ? `${bm.beatmapset?.title || bm.title} [${bm.version}]`
           : `Beatmap #${beatmapId}`;
@@ -545,6 +549,20 @@ async function handlePrefixCommand(message, osuApi) {
       }
 
       score.user = user;
+      score.beatmap_id = score.beatmap_id || beatmapId;
+      const bm = resolvedBeatmap || score.beatmap || await osuApi.getBeatmap(beatmapId).catch(() => null);
+      if (bm) {
+        score.beatmap = {
+          ...bm,
+          ...(score.beatmap || {}),
+          id: bm.id || beatmapId
+        };
+        if (!score.beatmapset && bm.beatmapset) {
+          score.beatmapset = bm.beatmapset;
+        }
+      } else if (!score.beatmap) {
+        score.beatmap = { id: beatmapId };
+      }
       await osuApi.enrichScoreWithBeatmapAndMods(score);
 
       const imageBuffer = await generateScoreCard(score, user, { lang });
@@ -649,13 +667,17 @@ async function handlePrefixCommand(message, osuApi) {
 
         if (sc1) {
           sc1.user = u1;
-          sc1.beatmap = bm;
+          sc1.beatmap_id = sc1.beatmap_id || bm.id;
+          sc1.beatmap = { ...bm };
+          if (!sc1.beatmapset && bm.beatmapset) sc1.beatmapset = bm.beatmapset;
           await osuApi.enrichScoreWithBeatmapAndMods(sc1);
         }
 
         if (sc2) {
           sc2.user = u2;
-          sc2.beatmap = bm;
+          sc2.beatmap_id = sc2.beatmap_id || bm.id;
+          sc2.beatmap = { ...bm };
+          if (!sc2.beatmapset && bm.beatmapset) sc2.beatmapset = bm.beatmapset;
           await osuApi.enrichScoreWithBeatmapAndMods(sc2);
         }
 

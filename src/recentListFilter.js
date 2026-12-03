@@ -405,6 +405,30 @@ function preFilterRecentScores(scores = [], opts = {}) {
   });
 }
 
+function sortScores(scores = [], sortMode = 'recent') {
+  const sorted = [...scores];
+
+  if (sortMode === 'pp') {
+    sorted.sort((a, b) => (Number(b.pp ?? b.fail_pp ?? -1)) - (Number(a.pp ?? a.fail_pp ?? -1)));
+  } else if (sortMode === 'acc') {
+    sorted.sort((a, b) => (Number(b.accuracy || 0)) - (Number(a.accuracy || 0)));
+  } else if (sortMode === 'combo') {
+    sorted.sort((a, b) => (Number(b.max_combo || 0)) - (Number(a.max_combo || 0)));
+  } else if (sortMode === 'sr') {
+    sorted.sort((a, b) => getScoreEffectiveSr(b) - getScoreEffectiveSr(a));
+  } else if (sortMode === 'score') {
+    sorted.sort((a, b) => Number(b.total_score ?? b.score ?? 0) - Number(a.total_score ?? a.score ?? 0));
+  } else if (sortMode === 'miss') {
+    sorted.sort((a, b) => {
+      const ma = a.statistics?.miss ?? a.statistics?.count_miss ?? 0;
+      const mb = b.statistics?.miss ?? b.statistics?.count_miss ?? 0;
+      return ma - mb;
+    });
+  }
+
+  return sorted;
+}
+
 /**
  * Post-enrichment filter (checks exact FC / Choke / Beatmap status once full beatmap is loaded) + sorting.
  */
@@ -431,27 +455,7 @@ function postFilterAndSortScores(scores = [], opts = {}) {
     return true;
   });
 
-  const sorted = [...filtered];
-  const sortMode = opts.sort || 'recent';
-
-  if (sortMode === 'pp') {
-    sorted.sort((a, b) => (Number(b.pp ?? b.fail_pp ?? -1)) - (Number(a.pp ?? a.fail_pp ?? -1)));
-  } else if (sortMode === 'acc') {
-    sorted.sort((a, b) => (Number(b.accuracy || 0)) - (Number(a.accuracy || 0)));
-  } else if (sortMode === 'combo') {
-    sorted.sort((a, b) => (Number(b.max_combo || 0)) - (Number(a.max_combo || 0)));
-  } else if (sortMode === 'sr') {
-    sorted.sort((a, b) => getScoreEffectiveSr(b) - getScoreEffectiveSr(a));
-  } else if (sortMode === 'score') {
-    sorted.sort((a, b) => Number(b.total_score ?? b.score ?? 0) - Number(a.total_score ?? a.score ?? 0));
-  } else if (sortMode === 'miss') {
-    sorted.sort((a, b) => {
-      const ma = a.statistics?.miss ?? a.statistics?.count_miss ?? 0;
-      const mb = b.statistics?.miss ?? b.statistics?.count_miss ?? 0;
-      return ma - mb;
-    });
-  }
-
+  const sorted = sortScores(filtered, opts.sort || 'recent');
   return sorted.slice(0, opts.count || 15);
 }
 
@@ -493,23 +497,24 @@ function formatFilterSummaryTags(opts = {}, lang = 'en') {
  * Fetch, filter, enrich, and sort recent scores efficiently.
  */
 async function fetchFilteredRecentScores(osuApi, userId, opts = {}) {
+  const count = opts.count || 15;
   const onlyPassApi = opts.pass === true && opts.fail !== true;
   const includeFails = onlyPassApi ? 0 : 1;
 
   // Fetch deeper history (up to 100) when filtering or sorting so we can find up to 15 matching plays
   const needsDeepFetch = Boolean(
-    opts.fail !== null ||
-    opts.fc !== null ||
-    opts.choke !== null ||
-    opts.ranked !== null ||
-    opts.status !== null ||
+    opts.fail != null ||
+    opts.fc != null ||
+    opts.choke != null ||
+    opts.ranked != null ||
+    opts.status != null ||
     (opts.mods && opts.mods.length > 0) ||
-    opts.grade !== null ||
-    opts.minGrade !== null ||
+    opts.grade != null ||
+    opts.minGrade != null ||
     (opts.sort && opts.sort !== 'recent')
   );
 
-  const apiLimit = needsDeepFetch ? 100 : opts.count;
+  const apiLimit = needsDeepFetch ? 100 : count;
   const rawScores = await osuApi.getUserRecentScore(userId, apiLimit, includeFails, opts.mode);
   if (!rawScores || rawScores.length === 0) {
     return { rawCount: 0, scores: [] };
@@ -520,19 +525,26 @@ async function fetchFilteredRecentScores(osuApi, userId, opts = {}) {
     return { rawCount: rawScores.length, scores: [] };
   }
 
+  // Sort across the full pre-filtered pool BEFORE slicing when sorting by fields already present on raw scores
+  // (acc, combo, score, miss), so `;rl 5 sort=acc` considers all fetched recent plays rather than only the 5 newest.
+  const preSortableModes = ['acc', 'combo', 'score', 'miss'];
+  const orderedPool = preSortableModes.includes(opts.sort)
+    ? sortScores(preFiltered, opts.sort)
+    : preFiltered;
+
   // Cap enrichment batch to keep response snappy:
   // - If sorting by PP/SR, enrich up to 35 candidates to find top ones
   // - If post-filtering by FC/Choke/Ranked, enrich up to 35 candidates until we have enough
   // - Otherwise enrich exact count needed
   const needsPostFilterOrPpSort = Boolean(
-    opts.fc !== null ||
-    opts.choke !== null ||
-    opts.ranked !== null ||
-    opts.status !== null ||
+    opts.fc != null ||
+    opts.choke != null ||
+    opts.ranked != null ||
+    opts.status != null ||
     opts.sort === 'pp' ||
     opts.sort === 'sr'
   );
-  const candidates = preFiltered.slice(0, needsPostFilterOrPpSort ? 35 : opts.count);
+  const candidates = orderedPool.slice(0, needsPostFilterOrPpSort ? 35 : count);
 
   await Promise.all(candidates.map(s => osuApi.enrichScoreWithBeatmapAndMods(s)));
 

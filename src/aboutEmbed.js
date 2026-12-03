@@ -6,7 +6,7 @@ const {
 } = require('discord.js');
 const { t } = require('./i18n');
 
-const BOT_VERSION = 'v1.7.0';
+const BOT_VERSION = 'v1.7.1';
 const DEFAULT_CLIENT_ID = '1562307139274416178';
 const BOT_PERMISSIONS = '395137371200'; // Includes CreatePublicThreads + CreatePrivateThreads + ManageThreads for /track
 const BOT_AVATAR_URL = 'https://i.imgur.com/WujKXUK.jpeg';

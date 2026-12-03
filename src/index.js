@@ -80,6 +80,7 @@ const {
   getCanonicalScoreUrl
 } = require('./utils');
 const { t, formatError } = require('./i18n');
+const { setupBotPresence } = require('./presenceManager');
 
 const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
 const OSU_CLIENT_ID = process.env.OSU_CLIENT_ID || '72172';
@@ -804,96 +805,7 @@ function createBeatmapButtons(beatmap, originalInput = null, lang = 'en') {
   return row;
 }
 
-const STATUS_STATE_FILE = path.join(__dirname, '..', 'data', 'status_state.json');
-const DEFAULT_PRESENCE = ';help | osu! Image Generator ✨';
-const UPDATE_PRESENCE = '✨ v1.7.0 Updated: Live Gameplay Session Thread Tracker (/track) & Session Summary Cards! | ;help';
-const UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // 1 minggu (7 hari)
-const MAX_TIMEOUT_MS = 2147483647; // Batas aman 32-bit signed integer untuk setTimeout (~24.8 hari)
-
-function schedulePresenceRevert(client, statusData) {
-  const remainingMs = (statusData.activeUntil || 0) - Date.now();
-  if (remainingMs <= 0) {
-    try {
-      client.user.setPresence({
-        activities: [{
-          name: 'custom',
-          type: ActivityType.Custom,
-          state: statusData.defaultStatus || DEFAULT_PRESENCE
-        }],
-        status: 'online'
-      });
-      console.log(`🔄 7-Day update status window selesai. Status bot kembali ke default: "${statusData.defaultStatus || DEFAULT_PRESENCE}"\n`);
-      statusData.activeUntil = null;
-      fs.writeFileSync(STATUS_STATE_FILE, JSON.stringify(statusData, null, 2), 'utf-8');
-    } catch (err) {
-      console.error('Failed to revert bot presence:', err.message);
-    }
-    return;
-  }
-
-  const delay = Math.min(remainingMs, MAX_TIMEOUT_MS);
-  setTimeout(() => schedulePresenceRevert(client, statusData), delay);
-}
-
-function setupBotPresence(client) {
-  let statusData = null;
-  try {
-    if (fs.existsSync(STATUS_STATE_FILE)) {
-      statusData = JSON.parse(fs.readFileSync(STATUS_STATE_FILE, 'utf-8'));
-    }
-  } catch (_) { }
-
-  // Inisialisasi jendela update status 1 minggu (7 hari) jika belum ada, sudah usang, atau status update berubah
-  if (!statusData || !statusData.activeUntil || statusData.updateStatus !== UPDATE_PRESENCE) {
-    statusData = {
-      activeUntil: Date.now() + UPDATE_WINDOW_MS, // 7 hari dari sekarang
-      updateStatus: UPDATE_PRESENCE,
-      defaultStatus: DEFAULT_PRESENCE
-    };
-    try {
-      const dataDir = path.dirname(STATUS_STATE_FILE);
-      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-      fs.writeFileSync(STATUS_STATE_FILE, JSON.stringify(statusData, null, 2), 'utf-8');
-    } catch (_) { }
-  }
-
-  const now = Date.now();
-  if (statusData.activeUntil && now < statusData.activeUntil) {
-    const remainingMs = statusData.activeUntil - now;
-    const remainingDays = (remainingMs / (1000 * 60 * 60 * 24)).toFixed(1);
-
-    try {
-      client.user.setPresence({
-        activities: [{
-          name: 'custom',
-          type: ActivityType.Custom,
-          state: statusData.updateStatus || UPDATE_PRESENCE
-        }],
-        status: 'online'
-      });
-      console.log(`✨ Bot presence set to UPDATE STATUS: "${statusData.updateStatus || UPDATE_PRESENCE}" (Aktif selama ~${remainingDays} hari ke depan)\n`);
-    } catch (err) {
-      console.error('Failed to set bot presence:', err.message);
-    }
-
-    // Jadwalkan pengembalian otomatis ke default status setelah 1 minggu selesai
-    schedulePresenceRevert(client, statusData);
-  } else {
-    try {
-      client.user.setPresence({
-        activities: [{
-          name: 'custom',
-          type: ActivityType.Custom,
-          state: statusData?.defaultStatus || DEFAULT_PRESENCE
-        }],
-        status: 'online'
-      });
-      console.log(`✨ Bot presence set to default: "${statusData?.defaultStatus || DEFAULT_PRESENCE}"\n`);
-    } catch (err) {
-      console.error('Failed to set bot presence:', err.message);
-    }
-  }
-}
+// Presence management (7-day update status window with automatic revert) is handled by ./presenceManager
 
 client.once(Events.ClientReady, async () => {
   console.log(`\n===========================================`);
@@ -1819,13 +1731,17 @@ client.on(Events.InteractionCreate, async interaction => {
 
         if (sc1) {
           sc1.user = u1;
-          sc1.beatmap = beatmap;
+          sc1.beatmap_id = sc1.beatmap_id || beatmap.id;
+          sc1.beatmap = { ...beatmap };
+          if (!sc1.beatmapset && beatmap.beatmapset) sc1.beatmapset = beatmap.beatmapset;
           await osuApi.enrichScoreWithBeatmapAndMods(sc1);
         }
 
         if (sc2) {
           sc2.user = u2;
-          sc2.beatmap = beatmap;
+          sc2.beatmap_id = sc2.beatmap_id || beatmap.id;
+          sc2.beatmap = { ...beatmap };
+          if (!sc2.beatmapset && beatmap.beatmapset) sc2.beatmapset = beatmap.beatmapset;
           await osuApi.enrichScoreWithBeatmapAndMods(sc2);
         }
 

@@ -463,18 +463,25 @@ class OsuApi {
     }
 
     // 1. Ensure full beatmap details exist (especially max_combo and base stats)
-    if (score.beatmap && score.beatmap.id) {
-      if (!score.beatmap.max_combo || !score.beatmap.difficulty_rating || score.beatmap.count_circles == null || !score.beatmapset) {
+    // Hydrate from score.beatmap?.id OR score.beatmap_id (user-beatmap score endpoint may only return beatmap_id)
+    const beatmapId = score.beatmap?.id || score.beatmap_id;
+    if (beatmapId) {
+      if (!score.beatmapset && score.beatmap?.beatmapset) {
+        score.beatmapset = score.beatmap.beatmapset;
+      }
+      if (!score.beatmap || !score.beatmap.max_combo || !score.beatmap.difficulty_rating || score.beatmap.count_circles == null || !score.beatmapset) {
         try {
-          const fullBm = await this.getBeatmap(score.beatmap.id);
+          const fullBm = await this.getBeatmap(beatmapId);
+          const existingBm = score.beatmap || {};
           score.beatmap = {
             ...fullBm,
-            ...score.beatmap,
-            max_combo: fullBm.max_combo || score.beatmap.max_combo,
-            difficulty_rating: fullBm.difficulty_rating || score.beatmap.difficulty_rating,
-            count_circles: fullBm.count_circles ?? score.beatmap.count_circles,
-            count_sliders: fullBm.count_sliders ?? score.beatmap.count_sliders,
-            count_spinners: fullBm.count_spinners ?? score.beatmap.count_spinners
+            ...existingBm,
+            id: fullBm.id || existingBm.id || beatmapId,
+            max_combo: fullBm.max_combo || existingBm.max_combo,
+            difficulty_rating: fullBm.difficulty_rating || existingBm.difficulty_rating,
+            count_circles: fullBm.count_circles ?? existingBm.count_circles,
+            count_sliders: fullBm.count_sliders ?? existingBm.count_sliders,
+            count_spinners: fullBm.count_spinners ?? existingBm.count_spinners
           };
           if (!score.beatmapset && fullBm.beatmapset) {
             score.beatmapset = fullBm.beatmapset;
@@ -482,7 +489,11 @@ class OsuApi {
           if (!score.beatmap.beatmapset && fullBm.beatmapset) {
             score.beatmap.beatmapset = fullBm.beatmapset;
           }
-        } catch (_) {}
+        } catch (_) {
+          if (!score.beatmap) {
+            score.beatmap = { id: beatmapId };
+          }
+        }
       }
     }
 
@@ -504,9 +515,22 @@ class OsuApi {
     // 2. Fetch official modded attributes (star rating & max combo) if mods exist
     const mods = score.mods || [];
     const cleanMods = (mods || []).map(m => typeof m === 'string' ? m.toUpperCase() : (m.acronym || '').toUpperCase()).filter(Boolean);
+    const hasCustomDifficultyMods = Array.isArray(mods) && mods.some(m => {
+      if (typeof m === 'string') return m.toUpperCase() === 'DA';
+      if (typeof m === 'object' && m !== null) {
+        const acr = (m.acronym || '').toUpperCase();
+        if (acr === 'DA') return true;
+        if (m.settings?.speed_change != null) {
+          const speed = Number(m.settings.speed_change);
+          const defaultSpeed = (acr === 'DT' || acr === 'NC') ? 1.5 : ((acr === 'HT' || acr === 'DC') ? 0.75 : 1.0);
+          if (!isNaN(speed) && Math.abs(speed - defaultSpeed) > 1e-6) return true;
+        }
+      }
+      return false;
+    });
     const mode = score.mode || score.beatmap?.mode || 'osu';
     if (score.beatmap?.id) {
-      if (cleanMods.length > 0) {
+      if (cleanMods.length > 0 && !hasCustomDifficultyMods) {
         try {
           const attrs = await this.getBeatmapAttributes(score.beatmap.id, cleanMods, mode);
           if (attrs) {
@@ -518,7 +542,7 @@ class OsuApi {
             }
           }
         } catch (_) {}
-      } else if (score.beatmap.difficulty_rating) {
+      } else if (cleanMods.length === 0 && score.beatmap.difficulty_rating) {
         // Nomod: use official base difficulty rating directly
         score.beatmap.modded_difficulty_rating = score.beatmap.difficulty_rating;
       }
@@ -552,8 +576,9 @@ class OsuApi {
             }
           }
 
-          // Only set modded_difficulty_rating if not already set and score didn't fail
-          if (ppResult.stars && !score.beatmap.modded_difficulty_rating && !isFailed) {
+          // Use computed full-map modded star rating for custom Lazer speed/DA mods,
+          // or as fallback (including failed plays, since calculateScorePp computes fullStars).
+          if (ppResult.stars && (hasCustomDifficultyMods || !score.beatmap.modded_difficulty_rating)) {
             score.beatmap.modded_difficulty_rating = ppResult.stars;
           }
         }

@@ -8,13 +8,26 @@
   [![Official Website](https://img.shields.io/badge/Official_Website-Visit_Here-f43f5e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://noeltamba.github.io/osu-Beatmap-Card-Generator-Discord-Bot/)
 
 </div>
-# 🎮 osu! Beatmap Card Generator - Release v1.7.0
+# 🎮 osu! Beatmap Card Generator - Release v1.7.1
 
 A high-performance Discord bot generating visually stunning, frosted-glass score, leaderboard, and beatmap cards. Featuring ultra-fast prefix commands (`;`), live gameplay session thread tracking (`/track`), accurate osu! API v2 / Lazer score modeling, and stream-ready mini widgets.
 
 ---
 
-### ✨ What's New in v1.7.0?
+### ✨ What's New in v1.7.1?
+
+* **🛠️ High-Priority Stability & Accuracy Fixes**:
+  * **Unlinked Language-Only Accounts**: Fixed `getLinkedUser()` so users who ran `/language` before `/link` (or after `/unlink`) properly receive the "not linked" notice instead of querying `undefined`.
+  * **Strict Beatmap URL Parsing**: Anchored `parseBeatmapInput()` to `osu.ppy.sh` and prioritized direct beatmap → score → beatmapset/Beatconnect links in `extractBeatmapFromMessage()`, preventing `/users/`, `/scores/`, or Beatconnect links from being misparsed.
+  * **Stable vs. Lazer Detection (`+CL`)**: Fixed `detectScoreClient()` and `isStableScore()` so Bancho's `CL` mod and `legacy_combo_increase` statistic on osu!stable scores are no longer misclassified as Lazer.
+  * **Complete `;c` & `;vs` Beatmap Hydration**: Hydrates scores via `beatmap_id` when `score.beatmap` is absent and clones beatmap objects per player in `;vs` / `/versus` to prevent modded Star Rating cross-mutation.
+  * **Accurate Modded & Custom Clock-Rate Star Ratings**: Prioritizes full-map modded `rosu-pp-js` difficulty for custom Lazer `speed_change` / `DA` plays and failed modded plays.
+  * **Accurate `;rl` / `/recentlist` Sorting**: Sorts across the full fetched recent-play pool before slicing to `count` for `acc`, `combo`, `score`, and `miss`.
+  * **7-Day Presence Expiry Fix**: Preserves expired presence windows across bot restarts instead of resetting to another 7-day cycle.
+
+---
+
+### 🌟 Release v1.7.0 Highlights
 
 * **📡 Live Gameplay Session Thread Tracker (`/track setup`, `/track remove`, `/track status`)**:
   * **Dedicated Server Hub Channel**: Server admins/moderators (`Manage Channels` or `Manage Server`) can run `/track setup [channel]` to post a persistent **Live Session Control Panel Embed** in one designated hub channel per server with four session preset buttons: **5 Plays**, **10 Plays**, **10 Min Session**, and **30 Min Session**.
