@@ -387,7 +387,8 @@ const translations = {
     track_reason_manual_stop: 'Stopped manually',
     track_reason_hub_removed: 'Tracker hub was removed by an admin',
     track_reason_unknown: 'Session completed',
-    track_summary_header: '🏁 **Live Session Complete** — **{username}** ({reason})',
+    track_new_score_ping: '🎯 {mention} — Play #{playNum}',
+    track_summary_header: '🏁 {mention} **Live Session Complete** — **{username}** ({reason})',
     track_summary_zero_title: '🏁 Session Ended — No Plays Recorded',
     track_summary_zero_desc: 'No new plays were recorded for **{username}** during this session ({reason}).\nYour thread is now archived and will be resumed the next time you start a session.',
     track_settings_title: '⚙️ Thread Settings',
@@ -421,7 +422,8 @@ const translations = {
     track_status_sessions_field: 'Active Live Sessions ({count} / {max})',
     track_status_no_sessions: 'No active live sessions right now.',
     track_status_session_line: '• {thread} — **{username}** ({preset}, {progress}) • <@{userId}>',
-    track_prefix_hint: 'ℹ️ Use `/track setup [channel]` (Admin/Mod), `/track remove` (Admin/Mod), or `/track status` to manage Live Gameplay Session Threads.'
+    track_prefix_hint: 'ℹ️ Use `/track setup [channel]` (Admin/Mod), `/track remove` (Admin/Mod), or `/track status` to manage Live Gameplay Session Threads.',
+    track_start_in_progress: '⏳ Your live tracking session is already starting. Please wait a moment.'
   },
   id: {
     // Brand / Common
@@ -811,7 +813,8 @@ const translations = {
     track_reason_manual_stop: 'Dihentikan secara manual',
     track_reason_hub_removed: 'Kanal pusat pelacak dihapus oleh pengurus',
     track_reason_unknown: 'Sesi selesai',
-    track_summary_header: '🏁 **Sesi Langsung Selesai** — **{username}** ({reason})',
+    track_new_score_ping: '🎯 {mention} — Permainan #{playNum}',
+    track_summary_header: '🏁 {mention} **Sesi Langsung Selesai** — **{username}** ({reason})',
     track_summary_zero_title: '🏁 Sesi Selesai — Belum Ada Permainan Tercatat',
     track_summary_zero_desc: 'Tidak ada skor baru yang tercatat untuk **{username}** selama sesi ini ({reason}).\nThread kamu sekarang diarsipkan dan akan dilanjutkan saat memulai sesi berikutnya.',
     track_settings_title: '⚙️ Pengaturan Thread',
@@ -845,7 +848,8 @@ const translations = {
     track_status_sessions_field: 'Sesi Langsung Aktif ({count} / {max})',
     track_status_no_sessions: 'Belum ada sesi langsung yang aktif saat ini.',
     track_status_session_line: '• {thread} — **{username}** ({preset}, {progress}) • <@{userId}>',
-    track_prefix_hint: 'ℹ️ Pakai `/track setup [kanal]` (Admin/Mod), `/track remove` (Admin/Mod), atau `/track status` untuk mengelola Thread Sesi Permainan Langsung.'
+    track_prefix_hint: 'ℹ️ Pakai `/track setup [kanal]` (Admin/Mod), `/track remove` (Admin/Mod), atau `/track status` untuk mengelola Thread Sesi Permainan Langsung.',
+    track_start_in_progress: '⏳ Sesi pelacakan langsung kamu sedang dimulai. Mohon tunggu sebentar.'
   }
 };
 

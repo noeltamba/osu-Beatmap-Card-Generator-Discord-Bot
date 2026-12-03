@@ -75,6 +75,7 @@ const {
   parseScoreInput,
   extractAllScoreUrls,
   parseMods,
+  runInBatches,
   extractModsFromText,
   getCanonicalBeatmapUrl,
   getCanonicalScoreUrl
@@ -1292,10 +1293,8 @@ client.on(Events.InteractionCreate, async interaction => {
         });
       }
 
-      // Enrich scores with beatmap data & ifFc calculations
-      for (const score of scores) {
-        await osuApi.enrichScoreWithBeatmapAndMods(score);
-      }
+      // Enrich scores with beatmap data & ifFc calculations in bounded parallel batches
+      await runInBatches(scores, 5, (score) => osuApi.enrichScoreWithBeatmapAndMods(score));
 
       const imageBuffer = await generateTopPlaysCard(user, scores, { lang });
       const attachment = new AttachmentBuilder(imageBuffer, { name: `top_${user.username}.png` });
@@ -1693,16 +1692,16 @@ client.on(Events.InteractionCreate, async interaction => {
         osuApi.getUser(p2Name)
       ]);
 
-      const [topScores1, topScores2] = await Promise.all([
-        osuApi.getUserBestScore(u1.id, 25).catch(() => []),
-        osuApi.getUserBestScore(u2.id, 25).catch(() => [])
-      ]);
-
       if (u1.id === u2.id) {
         return interaction.editReply({
           content: t(lang, 'versus_same_player')
         });
       }
+
+      const [topScores1, topScores2] = await Promise.all([
+        osuApi.getUserBestScore(u1.id, 25).catch(() => []),
+        osuApi.getUserBestScore(u2.id, 25).catch(() => [])
+      ]);
 
       let beatmap = null;
       if (beatmapInput) {

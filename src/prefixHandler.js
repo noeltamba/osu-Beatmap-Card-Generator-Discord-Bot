@@ -53,6 +53,7 @@ const {
   parseBeatmapInput,
   parseScoreInput,
   parseMods,
+  runInBatches,
   extractModsFromText,
   getCanonicalBeatmapUrl,
   getCanonicalScoreUrl,
@@ -130,6 +131,114 @@ function createBeatmapButtons(beatmap, originalInput = null, lang = 'en') {
  * @param {import('discord.js').Message} message 
  * @param {object} osuApi 
  */
+function parseMiniScoreArgs(args = []) {
+  let player = null;
+  let topIndex = null;
+  let scoreInput = null;
+  let isRawNumericScoreCandidate = false;
+  let invalidRank = false;
+
+  if (!Array.isArray(args) || args.length === 0) {
+    return { player, topIndex, scoreInput, isRawNumericScoreCandidate, invalidRank };
+  }
+
+  // Score URL takes precedence regardless of arg count
+  const urlToken = args.find(a => /osu\.ppy\.sh\/scores\//i.test(a) && parseScoreInput(a));
+  if (urlToken) {
+    scoreInput = urlToken;
+    return { player, topIndex, scoreInput, isRawNumericScoreCandidate, invalidRank };
+  }
+
+  if (args.length === 1) {
+    const token = args[0];
+    if (/^\d+$/.test(token)) {
+      const num = parseInt(token, 10);
+      if (num === 0) {
+        invalidRank = true;
+      } else if (num >= 1 && num <= 100) {
+        topIndex = num;
+      } else if (num > 100000 && parseScoreInput(token)) {
+        scoreInput = token;
+        isRawNumericScoreCandidate = true;
+      } else {
+        player = token;
+      }
+    } else {
+      player = token;
+    }
+    return { player, topIndex, scoreInput, isRawNumericScoreCandidate, invalidRank };
+  }
+
+  // Multi-arg: check leading or trailing rank token
+  if (/^\d+$/.test(args[0])) {
+    const num = parseInt(args[0], 10);
+    if (num === 0) {
+      invalidRank = true;
+      return { player, topIndex, scoreInput, isRawNumericScoreCandidate, invalidRank };
+    }
+    if (num >= 1 && num <= 100) {
+      topIndex = num;
+      player = args.slice(1).join(' ');
+      return { player, topIndex, scoreInput, isRawNumericScoreCandidate, invalidRank };
+    }
+  }
+
+  if (/^\d+$/.test(args[args.length - 1])) {
+    const num = parseInt(args[args.length - 1], 10);
+    if (num === 0) {
+      invalidRank = true;
+      return { player, topIndex, scoreInput, isRawNumericScoreCandidate, invalidRank };
+    }
+    if (num >= 1 && num <= 100) {
+      topIndex = num;
+      player = args.slice(0, -1).join(' ');
+      return { player, topIndex, scoreInput, isRawNumericScoreCandidate, invalidRank };
+    }
+  }
+
+  player = args.join(' ');
+  return { player, topIndex, scoreInput, isRawNumericScoreCandidate, invalidRank };
+}
+
+function parseVersusArgs(rawAfterCmd = '') {
+  const tokens = [];
+  const tokenRegex = /"([^"]+)"|'([^']+)'|(\S+)/g;
+  let match;
+  while ((match = tokenRegex.exec(rawAfterCmd)) !== null) {
+    const val = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+    if (val) tokens.push({ value: val, quoted: Boolean(match[1] != null || match[2] != null) });
+  }
+
+  let specifiedBeatmap = null;
+  const playerTokens = [];
+
+  for (const tok of tokens) {
+    const parsedBm = !tok.quoted ? parseBeatmapInput(tok.value) : null;
+    if (parsedBm) {
+      specifiedBeatmap = parsedBm;
+    } else {
+      playerTokens.push(tok);
+    }
+  }
+
+  let p1 = null;
+  let p2 = null;
+
+  // Support explicit unquoted "vs" delimiter (e.g. ";vs The Poon vs mrekk")
+  const vsIdx = playerTokens.findIndex(tok => !tok.quoted && tok.value.toLowerCase() === 'vs');
+  if (vsIdx > 0 && vsIdx < playerTokens.length - 1) {
+    p1 = playerTokens.slice(0, vsIdx).map(t => t.value).join(' ');
+    p2 = playerTokens.slice(vsIdx + 1).map(t => t.value).join(' ');
+  } else if (playerTokens.length >= 2) {
+    p1 = playerTokens[0].value;
+    p2 = playerTokens.slice(1).map(t => t.value).join(' ');
+  } else if (playerTokens.length === 1) {
+    p2 = playerTokens[0].value;
+  }
+
+  return { specifiedBeatmap, p1, p2 };
+}
+
 async function handlePrefixCommand(message, osuApi) {
   if (message.guildId && message.author?.id) {
     recordUserGuild(message.author.id, message.guildId);
@@ -149,31 +258,16 @@ async function handlePrefixCommand(message, osuApi) {
 
   // 1. Mini Score Card: ;m, ;mini, ;miniscore, ;miniscorecard
   if (['m', 'mini', 'miniscore', 'miniscorecard'].includes(cmd)) {
-    let player = null;
-    let topIndex = null;
-    let scoreInput = null;
+    let {
+      player,
+      topIndex,
+      scoreInput,
+      isRawNumericScoreCandidate,
+      invalidRank
+    } = parseMiniScoreArgs(args);
 
-    if (args.length === 0) {
-      // Defaults to linked user
-    } else if (args.length === 1) {
-      const parsedScore = parseScoreInput(args[0]);
-      if (parsedScore && (args[0].includes('scores') || parseInt(args[0], 10) > 100000)) {
-        scoreInput = args[0];
-      } else if (/^\d+$/.test(args[0]) && parseInt(args[0], 10) <= 100) {
-        topIndex = parseInt(args[0], 10);
-      } else {
-        player = args[0];
-      }
-    } else {
-      if (/^\d+$/.test(args[0]) && parseInt(args[0], 10) <= 100) {
-        topIndex = parseInt(args[0], 10);
-        player = args.slice(1).join(' ');
-      } else if (/^\d+$/.test(args[args.length - 1]) && parseInt(args[args.length - 1], 10) <= 100) {
-        topIndex = parseInt(args[args.length - 1], 10);
-        player = args.slice(0, -1).join(' ');
-      } else {
-        player = args.join(' ');
-      }
+    if (invalidRank) {
+      return message.reply({ content: t(lang, 'scorecard_invalid_input') });
     }
 
     try {
@@ -185,25 +279,39 @@ async function handlePrefixCommand(message, osuApi) {
         const scoreMode = typeof parsed === 'object' ? parsed.mode : null;
 
         await message.channel.sendTyping().catch(() => { });
-        const score = await osuApi.getScore(scoreId, scoreMode);
-        await osuApi.enrichScoreWithBeatmapAndMods(score);
-        const user = score.user || (score.user_id ? await osuApi.getUser(score.user_id) : {});
-
-        let topRank = null;
-        if (user && user.id) {
-          try {
-            const topScores = await osuApi.getUserBestScore(user.id, 100);
-            if (topScores && topScores.length > 0) {
-              const matchIdx = topScores.findIndex(s => String(s.id) === String(score.id));
-              if (matchIdx !== -1) topRank = matchIdx + 1;
-            }
-          } catch (_) { }
+        let score = null;
+        try {
+          score = await osuApi.getScore(scoreId, scoreMode);
+        } catch (scoreErr) {
+          // If a raw numeric ID wasn't found as a score, fall back to treating it as an osu! user ID
+          if (isRawNumericScoreCandidate && (scoreErr.status === 404 || /404|not found/i.test(scoreErr.message || ''))) {
+            player = scoreInput;
+            scoreInput = null;
+          } else {
+            throw scoreErr;
+          }
         }
 
-        const imageBuffer = await generateMiniScoreCard(score, user, { lang, topRank });
-        const attachment = new AttachmentBuilder(imageBuffer, { name: `miniscore_${score.id}.png` });
-        const row = createScoreButtons(score, scoreInput, lang);
-        return message.reply({ files: [attachment], components: [row] });
+        if (score) {
+          await osuApi.enrichScoreWithBeatmapAndMods(score);
+          const user = score.user || (score.user_id ? await osuApi.getUser(score.user_id) : {});
+
+          let topRank = null;
+          if (user && user.id) {
+            try {
+              const topScores = await osuApi.getUserBestScore(user.id, 100);
+              if (topScores && topScores.length > 0) {
+                const matchIdx = topScores.findIndex(s => String(s.id) === String(score.id));
+                if (matchIdx !== -1) topRank = matchIdx + 1;
+              }
+            } catch (_) { }
+          }
+
+          const imageBuffer = await generateMiniScoreCard(score, user, { lang, topRank });
+          const attachment = new AttachmentBuilder(imageBuffer, { name: `miniscore_${score.id}.png` });
+          const row = createScoreButtons(score, scoreInput, lang);
+          return message.reply({ files: [attachment], components: [row] });
+        }
       }
 
       // Default or Specified player
@@ -385,9 +493,7 @@ async function handlePrefixCommand(message, osuApi) {
         return message.reply({ content: t(lang, 'top_no_scores', { username: user.username }) });
       }
 
-      for (const s of scores) {
-        await osuApi.enrichScoreWithBeatmapAndMods(s);
-      }
+      await runInBatches(scores, 5, (s) => osuApi.enrichScoreWithBeatmapAndMods(s));
 
       const imageBuffer = await generateTopPlaysCard(user, scores, { lang });
       const attachment = new AttachmentBuilder(imageBuffer, { name: `top_${user.username}.png` });
@@ -578,23 +684,18 @@ async function handlePrefixCommand(message, osuApi) {
 
   // 7. Versus Command: ;vs, ;versus
   if (['vs', 'versus'].includes(cmd)) {
-    let specifiedBeatmap = null;
-    const playerTokens = [];
-
-    for (const arg of args) {
-      const parsedBm = parseBeatmapInput(arg);
-      if (parsedBm) {
-        specifiedBeatmap = parsedBm;
-      } else {
-        playerTokens.push(arg);
-      }
-    }
+    const rawAfterCmd = body.slice(rawArgs[0].length).trim();
+    const { specifiedBeatmap, p1: parsedP1, p2: parsedP2 } = parseVersusArgs(rawAfterCmd);
 
     let beatmapId = null;
+    let resolvedBeatmap = null;
     if (specifiedBeatmap) {
       try {
         const resolved = await osuApi.resolveBeatmap(specifiedBeatmap);
-        if (resolved?.id) beatmapId = resolved.id;
+        if (resolved?.id) {
+          beatmapId = resolved.id;
+          resolvedBeatmap = resolved;
+        }
       } catch (_) { }
     }
 
@@ -607,21 +708,17 @@ async function handlePrefixCommand(message, osuApi) {
     }
 
     // Determine Player 1 and Player 2
-    let p1 = null;
-    let p2 = null;
+    let p1 = parsedP1;
+    let p2 = parsedP2;
 
-    if (playerTokens.length >= 2) {
-      p1 = playerTokens[0];
-      p2 = playerTokens.slice(1).join(' ');
-    } else if (playerTokens.length === 1) {
+    if (!p1 && p2) {
       const linked = getLinkedUser(message.author.id);
       if (linked) {
         p1 = linked.osuUsername;
-        p2 = playerTokens[0];
       } else {
         return message.reply({ content: t(lang, 'versus_no_players') });
       }
-    } else {
+    } else if (!p1 || !p2) {
       return message.reply({ content: t(lang, 'versus_no_players') });
     }
 
@@ -633,18 +730,18 @@ async function handlePrefixCommand(message, osuApi) {
         osuApi.getUser(p2)
       ]);
 
+      if (u1.id === u2.id) {
+        return message.reply({ content: t(lang, 'versus_same_player') });
+      }
+
       const [topScores1, topScores2] = await Promise.all([
         osuApi.getUserBestScore(u1.id, 25).catch(() => []),
         osuApi.getUserBestScore(u2.id, 25).catch(() => [])
       ]);
 
-      if (u1.id === u2.id) {
-        return message.reply({ content: t(lang, 'versus_same_player') });
-      }
-
       // Case A: Beatmap Versus Mode
       if (beatmapId) {
-        const bm = await osuApi.getBeatmap(beatmapId).catch(() => null);
+        const bm = resolvedBeatmap || await osuApi.getBeatmap(beatmapId).catch(() => null);
         if (!bm) {
           return message.reply({ content: t(lang, 'beatmap_error', { message: t(lang, 'beatmap_not_found') }) });
         }
@@ -1016,5 +1113,7 @@ async function handlePrefixCommand(message, osuApi) {
 }
 
 module.exports = {
-  handlePrefixCommand
+  handlePrefixCommand,
+  parseMiniScoreArgs,
+  parseVersusArgs
 };

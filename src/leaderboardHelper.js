@@ -14,6 +14,7 @@ const {
 const {
   parseBeatmapInput,
   parseMods,
+  parseModFilterString,
   isFullCombo,
   calculateLazerScore,
   getCanonicalBeatmapUrl,
@@ -192,18 +193,10 @@ function parseLeaderboardArgs(args = [], defaultScope = 'global') {
 
     // 2. +MODS shorthand (e.g. +HDDT, +HDDT!, +NM)
     if (token.startsWith('+') && token.length >= 3) {
-      const modStr = token.slice(1).toUpperCase();
-      const isExact = modStr.endsWith('!');
-      const cleaned = isExact ? modStr.slice(0, -1) : modStr;
-      if (cleaned === 'NM' || cleaned === 'NOMOD' || cleaned === 'NONE') {
-        opts.mods = ['NM'];
-        opts.modsExact = true;
-        continue;
-      }
-      const parsed = parseMods(cleaned);
-      if (parsed.length > 0) {
-        opts.mods = parsed;
-        opts.modsExact = isExact;
+      const modFilter = parseModFilterString(token);
+      if (modFilter) {
+        opts.mods = modFilter.mods;
+        opts.modsExact = modFilter.modsExact;
         continue;
       }
     }
@@ -226,18 +219,10 @@ function parseLeaderboardArgs(args = [], defaultScope = 'global') {
       }
 
       if (key === 'mods' || key === 'mod') {
-        const upper = val.toUpperCase();
-        const isExact = upper.endsWith('!');
-        const cleaned = isExact ? upper.slice(0, -1) : upper;
-        if (cleaned === 'NM' || cleaned === 'NOMOD' || cleaned === 'NONE') {
-          opts.mods = ['NM'];
-          opts.modsExact = true;
-        } else {
-          const parsed = parseMods(cleaned);
-          if (parsed.length > 0) {
-            opts.mods = parsed;
-            opts.modsExact = isExact;
-          }
+        const modFilter = parseModFilterString(val);
+        if (modFilter) {
+          opts.mods = modFilter.mods;
+          opts.modsExact = modFilter.modsExact;
         }
         continue;
       }

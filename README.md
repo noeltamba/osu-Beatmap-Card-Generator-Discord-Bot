@@ -8,13 +8,25 @@
   [![Official Website](https://img.shields.io/badge/Official_Website-Visit_Here-f43f5e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://noeltamba.github.io/osu-Beatmap-Card-Generator-Discord-Bot/)
 
 </div>
-# 🎮 osu! Beatmap Card Generator - Release v1.7.1
+# 🎮 osu! Beatmap Card Generator - Release v1.7.2
 
 A high-performance Discord bot generating visually stunning, frosted-glass score, leaderboard, and beatmap cards. Featuring ultra-fast prefix commands (`;`), live gameplay session thread tracking (`/track`), accurate osu! API v2 / Lazer score modeling, and stream-ready mini widgets.
 
 ---
 
-### ✨ What's New in v1.7.1?
+### ✨ What's New in v1.7.2?
+
+* **🔔 Live Session Tracker Mentions (`/track`)**:
+  * **Live Score & Completion Pings**: Automatically tags the session owner whenever a new play appears in their live tracking thread and when the session completes (both with plays and with 0 plays).
+  * **Double-Click Race Protection**: Added a per-user start lock so rapid button clicks cannot spawn duplicate concurrent tracking sessions.
+  * **Accurate Summary FC Count**: Fixed `isFullCombo()` fallback so Session Summary Cards count FCs accurately using `score.beatmap.max_combo`.
+* **⚡ Faster Cards & Cleaner Command Parsing**:
+  * **Parallelized `.osu` / PP & Top-Score Loops**: `;p`, `;vs`, `/versus`, `;t`, and `/top` now process score calculations in bounded parallel batches of 5.
+  * **Unified Mod Filter Parsing & Lazer Mods**: Added `DC`, `TP`, and `CN` to `parseMods()`, and unified `+NM`, `mods=+NM`, `HDHR!`, and `+HDDT!` across `;rl`, `/recentlist`, `;lb`, and `/leaderboard`.
+  * **Improved `;m` & `;vs` Parsing**: `;m` now strictly validates ranks `1..100` (rejecting `0`) and falls back to user ID lookup on 404; `;vs` supports quoted usernames (`;vs "The Poon" mrekk`), `vs` delimiters, and skips redundant API fetches.
+  * **Bounded Reply-Chain Traversal**: Capped recursive parent-message lookup in `extractBeatmapFromMessage()` at depth 3.
+
+### ✨ Previous Release: v1.7.1
 
 * **🛠️ High-Priority Stability & Accuracy Fixes**:
   * **Unlinked Language-Only Accounts**: Fixed `getLinkedUser()` so users who ran `/language` before `/link` (or after `/unlink`) properly receive the "not linked" notice instead of querying `undefined`.

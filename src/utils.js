@@ -104,7 +104,7 @@ function parseMods(input) {
   const valid = [
     'NF', 'EZ', 'TD', 'HD', 'HR', 'SD', 'DT', 'HT', 'NC', 'FL',
     'SO', 'PF', '4K', '5K', '6K', '7K', '8K', '9K', '1K', '2K', '3K', 'MR', 'V2',
-    'CL', 'DA', 'AC', 'BL', 'AT', 'RX', 'AP', 'SI', 'BR', 'FF', 'WU', 'WD', 'TC',
+    'CL', 'DA', 'DC', 'TP', 'CN', 'AC', 'BL', 'AT', 'RX', 'AP', 'SI', 'BR', 'FF', 'WU', 'WD', 'TC',
     'TR', 'WG', 'SN', 'DF', 'MG', 'RP', 'AS', 'FR', 'MU', 'NS', 'RD', 'DS', 'GR',
     'AL', 'SG', 'ST'
   ];
@@ -116,6 +116,51 @@ function parseMods(input) {
     }
   }
   return result;
+}
+
+/**
+ * Parse a mod filter string such as "HDDT", "+HDDT!", "HDHR!", "NM", "+NM", "NOMOD", "NONE".
+ * Returns { mods: string[], modsExact: boolean } or null if no valid mod filter is present.
+ */
+function parseModFilterString(raw) {
+  if (raw == null) return null;
+  let upper = String(raw).trim().toUpperCase();
+  if (!upper) return null;
+
+  if (upper.startsWith('+')) {
+    upper = upper.slice(1).trim();
+  }
+  const modsExact = upper.endsWith('!');
+  const cleaned = (modsExact ? upper.slice(0, -1) : upper).trim();
+  if (!cleaned) return null;
+
+  if (cleaned === 'NM' || cleaned === 'NOMOD' || cleaned === 'NONE') {
+    return { mods: ['NM'], modsExact: true };
+  }
+
+  const parsed = parseMods(cleaned);
+  if (parsed.length === 0) return null;
+  return { mods: parsed, modsExact };
+}
+
+/**
+ * Run an async function across an array in bounded parallel batches,
+ * preserving original item ordering.
+ */
+async function runInBatches(items, batchSize, fn) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const size = Math.max(1, Number(batchSize) || 5);
+  const results = new Array(items.length);
+  for (let i = 0; i < items.length; i += size) {
+    const chunk = items.slice(i, i + size);
+    const chunkResults = await Promise.all(
+      chunk.map((item, offset) => fn(item, i + offset))
+    );
+    for (let offset = 0; offset < chunkResults.length; offset++) {
+      results[i + offset] = chunkResults[offset];
+    }
+  }
+  return results;
 }
 
 function extractModsFromText(text) {
@@ -285,8 +330,10 @@ function isFullCombo(score, beatmap = {}, mapMaxCombo = null) {
     return true;
   }
 
-  // 4. Compare with beatmap max combo if known
-  const targetMax = mapMaxCombo || beatmap.max_combo || beatmap.count_max_combo || 0;
+  // 4. Compare with beatmap max combo if known (also fall back to score.beatmap)
+  const bm = beatmap && typeof beatmap === 'object' ? beatmap : {};
+  const scoreBm = score.beatmap && typeof score.beatmap === 'object' ? score.beatmap : {};
+  const targetMax = mapMaxCombo || bm.max_combo || bm.count_max_combo || scoreBm.max_combo || scoreBm.count_max_combo || 0;
   if (targetMax > 0) {
     if ((score.max_combo || 0) >= targetMax) {
       return true;
@@ -838,7 +885,7 @@ function getLazerModBadges(mods) {
  * @param {object} [osuApi] 
  * @returns {Promise<number|null>} beatmapId
  */
-async function extractBeatmapFromMessage(targetMessage, osuApi = null) {
+async function extractBeatmapFromMessage(targetMessage, osuApi = null, depth = 0) {
   if (!targetMessage) return null;
 
   // 1. Check Attachments (Columbina Bot filenames)
@@ -1011,12 +1058,12 @@ async function extractBeatmapFromMessage(targetMessage, osuApi = null) {
     }
   }
 
-  // 5. If targetMessage itself is a reply to another message, check the parent message recursively
-  if (targetMessage.reference && targetMessage.reference.messageId && targetMessage.channel?.messages) {
+  // 5. If targetMessage itself is a reply to another message, check the parent message recursively (capped at depth 3)
+  if (depth < 3 && targetMessage.reference && targetMessage.reference.messageId && targetMessage.channel?.messages) {
     try {
       const parentMsg = await targetMessage.channel.messages.fetch(targetMessage.reference.messageId);
       if (parentMsg) {
-        const parentBmId = await extractBeatmapFromMessage(parentMsg, osuApi);
+        const parentBmId = await extractBeatmapFromMessage(parentMsg, osuApi, depth + 1);
         if (parentBmId) return parentBmId;
       }
     } catch (_) {}
@@ -1039,6 +1086,8 @@ module.exports = {
   parseScoreInput,
   extractAllScoreUrls,
   parseMods,
+  parseModFilterString,
+  runInBatches,
   extractModsFromText,
   calculateModdedStats,
   isFullCombo,

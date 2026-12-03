@@ -601,6 +601,7 @@ class TrackManager {
     this.lastGlobalPollAt = 0;
     this.rateLimitBackoffUntil = 0;
     this.inFlightPolls = new Set();
+    this.startingUsers = new Set();
     this.endingSessions = new Set();
     this.userProfileCache = new Map(); // osuId -> { user, fetchedAt }
   }
@@ -981,6 +982,17 @@ class TrackManager {
       });
     }
 
+    // Prevent concurrent double-click race conditions per user
+    const userId = String(interaction.user.id);
+    if (this.startingUsers.has(userId)) {
+      return interaction.reply({
+        content: t(lang, 'track_start_in_progress'),
+        ephemeral: true
+      });
+    }
+    this.startingUsers.add(userId);
+
+    try {
     // 2. Enforce 1 active live session per user
     const existingSession = this.store.getActiveSessionByUser(interaction.user.id);
     if (existingSession) {
@@ -1178,6 +1190,9 @@ class TrackManager {
       return interaction.editReply({
         content: t(lang, 'track_start_error', { message: formatError(lang, err) })
       });
+    }
+    } finally {
+      this.startingUsers.delete(userId);
     }
   }
 
@@ -1637,6 +1652,10 @@ class TrackManager {
           const buttons = this.createScoreButtons(score, null, lang);
 
           await thread.send({
+            content: t(lang, 'track_new_score_ping', {
+              mention: `<@${latestSession.ownerId}>`,
+              playNum: latestSession.playsCount
+            }),
             files: [attachment],
             components: [buttons]
           });
@@ -1702,6 +1721,7 @@ class TrackManager {
             });
             await thread.send({
               content: t(lang, 'track_summary_header', {
+                mention: `<@${session.ownerId}>`,
                 username: session.osuUsername,
                 reason: getEndReasonText(reason, lang)
               }),
@@ -1711,6 +1731,7 @@ class TrackManager {
             console.error(`[TrackManager] Failed generating Session Summary Card for ${tId}:`, cardErr.message);
             await thread.send({
               content: t(lang, 'track_summary_header', {
+                mention: `<@${session.ownerId}>`,
                 username: session.osuUsername,
                 reason: getEndReasonText(reason, lang)
               })
@@ -1718,7 +1739,14 @@ class TrackManager {
           }
         } else {
           const zeroEmbed = buildZeroPlaysSummaryEmbed(session);
-          await thread.send({ embeds: [zeroEmbed] }).catch(() => {});
+          await thread.send({
+            content: t(lang, 'track_summary_header', {
+              mention: `<@${session.ownerId}>`,
+              username: session.osuUsername,
+              reason: getEndReasonText(reason, lang)
+            }),
+            embeds: [zeroEmbed]
+          }).catch(() => {});
         }
 
         // 3. Lock FIRST, then Archive the Public Thread

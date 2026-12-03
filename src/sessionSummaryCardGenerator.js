@@ -147,7 +147,7 @@ async function generateSessionSummaryCard(user = {}, session = {}, options = {})
       failCount++;
     } else {
       passCount++;
-      if (isFullCombo(sc)) fcCount++;
+      if (isFullCombo(sc, sc.beatmap)) fcCount++;
     }
     const ppVal = !isFailed && sc.pp != null ? Number(sc.pp) : 0;
     if (ppVal > bestPp) {

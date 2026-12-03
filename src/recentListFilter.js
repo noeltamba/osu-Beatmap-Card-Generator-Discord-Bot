@@ -1,5 +1,6 @@
 const {
   parseMods,
+  parseModFilterString,
   calculateModdedStats,
   isFullCombo
 } = require('./utils');
@@ -83,20 +84,12 @@ function parseRecentListArgs(args = []) {
     const token = rawToken.trim();
     if (!token) continue;
 
-    // 1. +MODS shorthand (e.g. +HDDT, +NM)
+    // 1. +MODS shorthand (e.g. +HDDT, +HDDT!, +NM)
     if (token.startsWith('+') && token.length >= 3) {
-      const modStr = token.slice(1).toUpperCase();
-      const isExact = modStr.endsWith('!');
-      const cleaned = isExact ? modStr.slice(0, -1) : modStr;
-      if (cleaned === 'NM' || cleaned === 'NOMOD') {
-        opts.mods = ['NM'];
-        opts.modsExact = true;
-        continue;
-      }
-      const parsed = parseMods(cleaned);
-      if (parsed.length > 0) {
-        opts.mods = parsed;
-        opts.modsExact = isExact;
+      const modFilter = parseModFilterString(token);
+      if (modFilter) {
+        opts.mods = modFilter.mods;
+        opts.modsExact = modFilter.modsExact;
         continue;
       }
     }
@@ -140,18 +133,10 @@ function parseRecentListArgs(args = []) {
         continue;
       }
       if (key === 'mods' || key === 'mod') {
-        const upper = val.toUpperCase();
-        const isExact = upper.endsWith('!');
-        const cleaned = isExact ? upper.slice(0, -1) : upper;
-        if (cleaned === 'NM' || cleaned === 'NOMOD' || cleaned === 'NONE') {
-          opts.mods = ['NM'];
-          opts.modsExact = true;
-        } else {
-          const parsed = parseMods(cleaned);
-          if (parsed.length > 0) {
-            opts.mods = parsed;
-            opts.modsExact = isExact;
-          }
+        const modFilter = parseModFilterString(val);
+        if (modFilter) {
+          opts.mods = modFilter.mods;
+          opts.modsExact = modFilter.modsExact;
         }
         continue;
       }
@@ -229,6 +214,7 @@ function parseRecentListArgs(args = []) {
 }
 
 function normalizeRecentListOptions(opts = {}) {
+  const parsedModFilter = typeof opts.mods === 'string' ? parseModFilterString(opts.mods) : null;
   const normalized = {
     player: opts.player || null,
     count: Math.min(15, Math.max(1, Number(opts.count) || 15)),
@@ -238,18 +224,13 @@ function normalizeRecentListOptions(opts = {}) {
     choke: opts.choke ?? null,
     ranked: opts.ranked ?? null,
     status: opts.status ? String(opts.status).toLowerCase() : null,
-    mods: Array.isArray(opts.mods) ? opts.mods : (opts.mods ? parseMods(opts.mods) : null),
-    modsExact: Boolean(opts.modsExact),
+    mods: Array.isArray(opts.mods) ? opts.mods : (parsedModFilter ? parsedModFilter.mods : null),
+    modsExact: Boolean(opts.modsExact) || Boolean(parsedModFilter?.modsExact),
     grade: opts.grade ? String(opts.grade).toUpperCase() : null,
     minGrade: opts.minGrade ? String(opts.minGrade).toUpperCase() : null,
     sort: opts.sort || 'recent',
     mode: opts.mode ? (MODE_ALIASES[String(opts.mode).toLowerCase()] || null) : null
   };
-
-  if (typeof opts.mods === 'string' && ['NM', 'NOMOD', 'NONE'].includes(opts.mods.trim().toUpperCase())) {
-    normalized.mods = ['NM'];
-    normalized.modsExact = true;
-  }
 
   // Reconcile pass=false -> fail=true, fail=false -> pass=true
   if (normalized.pass === false && normalized.fail === null) {

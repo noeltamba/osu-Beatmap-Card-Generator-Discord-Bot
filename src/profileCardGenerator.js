@@ -2,6 +2,7 @@ const path = require('path');
 const fs = require('fs');
 const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
 const { calculateScorePp } = require('./ppCalculator');
+const { runInBatches } = require('./utils');
 const { getIcon, getBathbotLogoImage, getBanchoLogoImage } = require('./iconHelper');
 
 // Register Torus Font family
@@ -125,27 +126,24 @@ async function calculatePlayerSkills(topScores, lang = 'en') {
   let totalAccWeighted = 0;
 
   const count = Math.min(topScores.length, 25);
-  for (let i = 0; i < count; i++) {
-    const score = topScores[i];
-    const weight = Math.pow(0.95, i);
+  const subset = topScores.slice(0, count);
+  const breakdowns = await runInBatches(subset, 5, async (score) => {
     try {
       const ppRes = await calculateScorePp(score);
-      if (ppRes && ppRes.breakdown) {
-        totalAimWeighted += (ppRes.breakdown.aim || 0) * weight;
-        totalSpeedWeighted += (ppRes.breakdown.speed || 0) * weight;
-        totalAccWeighted += (ppRes.breakdown.acc || 0) * weight;
-      } else if (score.pp_breakdown) {
-        totalAimWeighted += (score.pp_breakdown.aim || 0) * weight;
-        totalSpeedWeighted += (score.pp_breakdown.speed || 0) * weight;
-        totalAccWeighted += (score.pp_breakdown.acc || 0) * weight;
-      }
+      if (ppRes && ppRes.breakdown) return ppRes.breakdown;
+      return score.pp_breakdown || null;
     } catch (_) {
-      if (score.pp_breakdown) {
-        totalAimWeighted += (score.pp_breakdown.aim || 0) * weight;
-        totalSpeedWeighted += (score.pp_breakdown.speed || 0) * weight;
-        totalAccWeighted += (score.pp_breakdown.acc || 0) * weight;
-      }
+      return score.pp_breakdown || null;
     }
+  });
+
+  for (let i = 0; i < breakdowns.length; i++) {
+    const bd = breakdowns[i];
+    if (!bd) continue;
+    const weight = Math.pow(0.95, i);
+    totalAimWeighted += (bd.aim || 0) * weight;
+    totalSpeedWeighted += (bd.speed || 0) * weight;
+    totalAccWeighted += (bd.acc || 0) * weight;
   }
 
   const totalSkill = totalAimWeighted + totalSpeedWeighted + totalAccWeighted;
