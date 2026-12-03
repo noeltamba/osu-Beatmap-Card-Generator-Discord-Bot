@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Documentation — Columbina Bot (v1.7.2)</title>
+  <meta name="description" content="Complete user and server admin documentation for Columbina Bot — osu! Discord card generator, live session tracker, leaderboards, and prefix/slash commands.">
+  <meta name="theme-color" content="#f43f5e">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Columbina Bot — Official Documentation">
+  <meta property="og:description" content="Learn how to set up Columbina Bot, use all prefix & slash commands, filter recent plays, run leaderboards, and configure Live Gameplay Session Threads.">
+  <meta property="og:image" content="https://i.imgur.com/WujKXUK.jpeg">
+
+  <link rel="icon" type="image/jpeg" href="assets/images/logo.jpg">
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            midnight: '#090d16',
+            darkslate: '#0f172a',
+            surface: '#161f36',
+            roseaccent: '#f43f5e'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="assets/css/custom.css">
+  <style>
+    .doc-section { scroll-margin-top: 6rem; }
+    .toc-link.active {
+      background: rgba(244, 63, 94, 0.14);
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.35);
+    }
+    .code-chip {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 0.5rem;
+      padding: 0.15rem 0.45rem;
+      font-size: 0.8rem;
+      color: #fda4af;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .doc-table th {
+      text-align: left;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .doc-table td {
+      padding: 0.85rem 1rem;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      vertical-align: top;
+    }
+    .doc-table tr:last-child td { border-bottom: none; }
+  </style>
+</head>
+<body class="bg-[#090d16] text-slate-100 min-h-screen relative selection:bg-rose-500/30 selection:text-rose-200">
+
+  <!-- Ambient Background Glows -->
+  <div class="bg-mesh-glow w-[500px] h-[500px] bg-rose-600/15 top-[-100px] left-[-150px]"></div>
+  <div class="bg-mesh-glow w-[550px] h-[550px] bg-sky-500/10 top-[30%] right-[-200px]"></div>
+  <div class="bg-mesh-glow w-[450px] h-[450px] bg-purple-600/10 bottom-[10%] left-[-120px]"></div>
+
+  <!-- Sticky Navbar -->
+  <header class="sticky top-0 z-50 glass-panel border-b border-white/10 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+      <!-- Brand Logo -->
+      <a href="index.html" class="flex items-center gap-3.5 group">
+        <div class="relative">
+          <img src="assets/images/logo.jpg" alt="Columbina Logo" class="w-11 h-11 rounded-full object-cover ring-2 ring-rose-500/60 group-hover:ring-rose-400 transition-all shadow-lg shadow-rose-500/20">
+          <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-[#090d16] rounded-full"></span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-xl tracking-tight text-white group-hover:text-rose-300 transition-colors">Columbina</span>
+            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">v1.7.2</span>
+          </div>
+          <p class="text-xs text-slate-400 font-medium" id="brand-subtitle">Documentation</p>
+        </div>
+      </a>
+
+      <!-- Desktop Nav Links -->
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+        <a href="index.html" id="nav-home" class="hover:text-rose-400 transition-colors">Home</a>
+        <a href="index.html#showcase" id="nav-showcase" class="hover:text-rose-400 transition-colors">Showcase</a>
+        <a href="docs.html" id="nav-docs" class="text-rose-400 font-semibold">Docs</a>
+        <a href="https://github.com/noeltamba/osu-Beatmap-Card-Generator-Discord-Bot" target="_blank" rel="noreferrer" class="hover:text-white flex items-center gap-1.5 transition-colors">
+          <span>GitHub</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+        </a>
+      </nav>
+
+      <!-- Right CTAs -->
+      <div class="flex items-center gap-3">
+        <!-- Language Switcher Pill -->
+        <div class="flex items-center p-1 rounded-xl bg-slate-900/80 border border-white/10 text-xs font-semibold">
+          <button data-lang="en" class="lang-toggle-btn px-2.5 py-1 rounded-lg border transition-all">EN</button>
+          <button data-lang="id" class="lang-toggle-btn px-2.5 py-1 rounded-lg border transition-all">ID</button>
+        </div>
+
+        <!-- Invite Button -->
+        <a href="https://discord.com/oauth2/authorize?client_id=1562307139274416178&permissions=395137371200&integration_type=0&scope=applications.commands+bot" target="_blank" rel="noreferrer" class="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-400 hover:to-rose-500 text-white shadow-lg shadow-rose-500/25 transition-all hover:scale-[1.02] active:scale-[0.98]">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.894.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+          <span id="nav-invite">Add to Discord</span>
+        </a>
+
+        <!-- Mobile Menu Button -->
+        <button id="mobile-menu-btn" class="md:hidden p-2 rounded-xl bg-slate-900/80 border border-white/10 text-slate-300 hover:text-white" aria-label="Menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Dropdown Nav -->
+    <div id="mobile-menu" class="hidden md:hidden border-t border-white/10 px-4 pt-3 pb-5 space-y-2 glass-panel">
+      <a href="index.html" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-white/5 font-medium" id="mob-home">Home</a>
+      <a href="index.html#showcase" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-white/5 font-medium" id="mob-showcase">Showcase</a>
+      <a href="docs.html" class="block px-3 py-2 rounded-lg text-rose-300 bg-rose-500/10 font-semibold" id="mob-docs">Documentation</a>
+      <a href="https://discord.com/oauth2/authorize?client_id=1562307139274416178&permissions=395137371200&integration_type=0&scope=applications.commands+bot" target="_blank" rel="noreferrer" class="block mt-3 w-full text-center px-4 py-2.5 rounded-xl font-bold bg-rose-500 text-white" id="mob-invite">
+        Add to Discord
+      </a>
+    </div>
+  </header>
+
+  <!-- Main Documentation Shell -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 relative z-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- Left Sticky Sidebar TOC -->
+      <aside class="lg:col-span-3 lg:sticky lg:top-24 space-y-4">
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="relative mb-3">
+            <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" stroke-width="2"></circle><path d="m21 21-4.35-4.35" stroke-width="2" stroke-linecap="round"></path></svg>
+            <input type="text" id="docs-search" placeholder="Search docs..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-rose-500 transition-colors">
+          </div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-2 mb-2" id="toc-heading">Contents</p>
+          <nav id="docs-toc" class="space-y-1 text-sm">
+            <!-- Populated by docs.js -->
+          </nav>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-4 text-xs text-slate-400 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-200" id="sidebar-version-label">Latest Release</span>
+            <span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">v1.7.2</span>
+          </div>
+          <p id="sidebar-hint">All prefix commands use <code class="code-chip">;</code> and work alongside slash <code class="code-chip">/</code> commands.</p>
+        </div>
+      </aside>
+
+      <!-- Main Content Area -->
+      <main id="docs-content" class="lg:col-span-9 space-y-8 min-w-0">
+        <!-- Populated dynamically by assets/js/docs.js for clean EN/ID bilingual rendering -->
+      </main>
+
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="border-t border-white/10 glass-panel py-10 mt-16 relative z-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+      <div class="flex items-center gap-3">
+        <img src="assets/images/logo.jpg" alt="Columbina Logo" class="w-8 h-8 rounded-full object-cover ring-2 ring-rose-500/40">
+        <span class="font-bold text-slate-200">Columbina Bot</span>
+        <span class="text-slate-500">• v1.7.2</span>
+      </div>
+      <div class="flex items-center gap-5">
+        <a href="index.html" class="hover:text-rose-400 transition-colors" id="footer-home">Home</a>
+        <a href="https://discord.com/oauth2/authorize?client_id=1562307139274416178&permissions=395137371200&integration_type=0&scope=applications.commands+bot" target="_blank" rel="noreferrer" class="hover:text-rose-400 transition-colors" id="footer-invite">Invite Bot</a>
+        <a href="https://github.com/noeltamba/osu-Beatmap-Card-Generator-Discord-Bot" target="_blank" rel="noreferrer" class="hover:text-white transition-colors">GitHub</a>
+        <a href="https://osu.ppy.sh" target="_blank" rel="noreferrer" class="hover:text-white transition-colors">osu! Web</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/docs.js"></script>
+</body>
+</html>
