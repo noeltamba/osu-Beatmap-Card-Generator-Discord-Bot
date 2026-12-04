@@ -281,10 +281,10 @@ function createMockInteraction({
   };
 }
 
-test('1. i18n EN & ID key parity and v1.7.2 version sync', () => {
-  assert.equal(BOT_VERSION, 'v1.7.2');
+test('1. i18n EN & ID key parity and v1.7.3 version sync', () => {
+  assert.equal(BOT_VERSION, 'v1.7.3');
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.7.2');
+  assert.equal(pkg.version, '1.7.3');
 
   const enKeys = Object.keys(translations.en).sort();
   const idKeys = Object.keys(translations.id).sort();
@@ -373,7 +373,7 @@ test('3. Admin permissions & /track setup, status, remove flow', async () => {
     await manager.handleTrackCommand(missingPermSetup);
     assert.equal(missingPermSetup.replies[0].payload.ephemeral, true);
     assert.ok(missingPermSetup.replies[0].payload.embeds[0]);
-    assert.match(missingPermSetup.replies[0].payload.embeds[0].data.title, /v1\.7\.2/);
+    assert.match(missingPermSetup.replies[0].payload.embeds[0].data.title, /v1\.7\.3/);
     const reauthBtn = missingPermSetup.replies[0].payload.components[0].components[0];
     assert.match(reauthBtn.data.url, /permissions=395137371200/);
     assert.match(reauthBtn.data.url, /guild_id=guild-1/);
@@ -606,8 +606,20 @@ test('4. Self-serve thread creation, unlinked rejection, 1-session-per-user, con
     const statusMsg = thread.sent[0];
     assert.equal(statusMsg.payload.components[0].components.every(b => b.data.disabled === true), true);
 
-    // Verify Summary Card PNG attachment was posted as the final message
+    // Verify every live score post tags <@user-1> (never <@undefined>) with allowedMentions
+    const liveScoreMsgs = thread.sent.slice(1, thread.sent.length - 1);
+    assert.equal(liveScoreMsgs.length, 5);
+    for (const msg of liveScoreMsgs) {
+      assert.match(msg.payload.content, /<@user-1>/);
+      assert.doesNotMatch(msg.payload.content, /<@undefined>/);
+      assert.deepEqual(msg.payload.allowedMentions, { users: ['user-1'] });
+    }
+
+    // Verify Summary Card PNG attachment was posted as the final message and tags <@user-1>
     const finalMsg = thread.sent[thread.sent.length - 1];
+    assert.match(finalMsg.payload.content, /<@user-1>/);
+    assert.doesNotMatch(finalMsg.payload.content, /<@undefined>/);
+    assert.deepEqual(finalMsg.payload.allowedMentions, { users: ['user-1'] });
     assert.ok(finalMsg.payload.files && finalMsg.payload.files.length === 1);
     const pngBuf = finalMsg.payload.files[0].attachment;
     assert.equal(pngBuf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'Summary card must be a valid PNG');
@@ -673,6 +685,10 @@ test('5. Timed session expiry, AFK 30-min timeout (0 plays notice), and manual s
     assert.equal(store.getSession(afkThread.id), null);
     assert.equal(afkThread.locked, true);
     assert.equal(afkThread.archived, true);
+    const afkEndMsg = afkThread.sent[afkThread.sent.length - 1];
+    assert.match(afkEndMsg.payload.content, /<@user-B>/);
+    assert.doesNotMatch(afkEndMsg.payload.content, /<@undefined>/);
+    assert.deepEqual(afkEndMsg.payload.allowedMentions, { users: ['user-B'] });
 
     // Start session for user-C -> moderator clicks Stop twice -> must be idempotent
     const startMod = createMockInteraction({

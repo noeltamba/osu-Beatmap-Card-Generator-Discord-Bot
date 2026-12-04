@@ -8,13 +8,20 @@
   [![Official Website](https://img.shields.io/badge/Official_Website-Visit_Here-f43f5e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://noeltamba.github.io/osu-Beatmap-Card-Generator-Discord-Bot/)
 
 </div>
-# 🎮 osu! Beatmap Card Generator - Release v1.7.2
+# 🎮 osu! Beatmap Card Generator - Release v1.7.3
 
 A high-performance Discord bot generating visually stunning, frosted-glass score, leaderboard, and beatmap cards. Featuring ultra-fast prefix commands (`;`), live gameplay session thread tracking (`/track`), accurate osu! API v2 / Lazer score modeling, and stream-ready mini widgets.
 
 ---
 
-### ✨ What's New in v1.7.2?
+### ✨ What's New in v1.7.3?
+
+* **🔔 Live Tracker Mention Hotfix (`/track`)**:
+  * Fixed an issue where live score posts and session completion notices rendered `<@undefined>` instead of tagging the session owner (now resolves `session.discordUserId` with explicit `allowedMentions`).
+* **📖 Official Website Documentation**:
+  * Added a full bilingual (EN & ID) documentation page (`docs.html`) covering setup, permissions, all prefix/slash commands, `/track`, `;rl` filters, leaderboards, and troubleshooting.
+
+### ✨ Previous Release: v1.7.2
 
 * **🔔 Live Session Tracker Mentions (`/track`)**:
   * **Live Score & Completion Pings**: Automatically tags the session owner whenever a new play appears in their live tracking thread and when the session completes (both with plays and with 0 plays).

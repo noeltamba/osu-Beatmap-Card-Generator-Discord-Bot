@@ -563,6 +563,17 @@ function buildStatusOverviewEmbed(guild, hub, sessions, lang = 'en') {
   return embed;
 }
 
+function getSessionDiscordUserId(session) {
+  if (!session) return null;
+  return session.discordUserId || session.ownerId || null;
+}
+
+function formatSessionMention(session) {
+  const userId = getSessionDiscordUserId(session);
+  if (userId) return `<@${userId}>`;
+  return `**${session?.osuUsername || 'Player'}**`;
+}
+
 class TrackManager {
   constructor({
     client,
@@ -1651,11 +1662,13 @@ class TrackManager {
           const attachment = new AttachmentBuilder(imgBuffer, { name: fileName });
           const buttons = this.createScoreButtons(score, null, lang);
 
+          const pingUserId = getSessionDiscordUserId(latestSession);
           await thread.send({
             content: t(lang, 'track_new_score_ping', {
-              mention: `<@${latestSession.ownerId}>`,
+              mention: formatSessionMention(latestSession),
               playNum: latestSession.playsCount
             }),
+            allowedMentions: pingUserId ? { users: [String(pingUserId)] } : { parse: [] },
             files: [attachment],
             components: [buttons]
           });
@@ -1712,6 +1725,13 @@ class TrackManager {
 
         // 2. Post Frosted-Glass Session Summary Card or 0-plays notice
         const lang = session.lang === 'id' ? 'id' : 'en';
+        const endPingUserId = getSessionDiscordUserId(session);
+        const endAllowedMentions = endPingUserId ? { users: [String(endPingUserId)] } : { parse: [] };
+        const endHeaderContent = t(lang, 'track_summary_header', {
+          mention: formatSessionMention(session),
+          username: session.osuUsername,
+          reason: getEndReasonText(reason, lang)
+        });
         if (Array.isArray(session.recordedScores) && session.recordedScores.length > 0) {
           try {
             const userProfile = await this.getCachedOrFreshUser(session.osuId, session.osuUsername);
@@ -1720,31 +1740,22 @@ class TrackManager {
               name: `session_summary_${session.osuUsername}.png`
             });
             await thread.send({
-              content: t(lang, 'track_summary_header', {
-                mention: `<@${session.ownerId}>`,
-                username: session.osuUsername,
-                reason: getEndReasonText(reason, lang)
-              }),
+              content: endHeaderContent,
+              allowedMentions: endAllowedMentions,
               files: [attachment]
             });
           } catch (cardErr) {
             console.error(`[TrackManager] Failed generating Session Summary Card for ${tId}:`, cardErr.message);
             await thread.send({
-              content: t(lang, 'track_summary_header', {
-                mention: `<@${session.ownerId}>`,
-                username: session.osuUsername,
-                reason: getEndReasonText(reason, lang)
-              })
+              content: endHeaderContent,
+              allowedMentions: endAllowedMentions
             }).catch(() => {});
           }
         } else {
           const zeroEmbed = buildZeroPlaysSummaryEmbed(session);
           await thread.send({
-            content: t(lang, 'track_summary_header', {
-              mention: `<@${session.ownerId}>`,
-              username: session.osuUsername,
-              reason: getEndReasonText(reason, lang)
-            }),
+            content: endHeaderContent,
+            allowedMentions: endAllowedMentions,
             embeds: [zeroEmbed]
           }).catch(() => {});
         }

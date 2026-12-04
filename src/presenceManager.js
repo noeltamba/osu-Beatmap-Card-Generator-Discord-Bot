@@ -4,7 +4,7 @@ const { ActivityType } = require('discord.js');
 
 const STATUS_STATE_FILE = path.join(__dirname, '..', 'data', 'status_state.json');
 const DEFAULT_PRESENCE = ';help | osu! Image Generator ✨';
-const UPDATE_PRESENCE = '✨ v1.7.2 Updated: Live Tracker Pings, Faster Cards & Parser Fixes! | ;help';
+const UPDATE_PRESENCE = '✨ v1.7.3 Updated: Fixed Live Tracker Mentions & Docs! | ;help';
 const UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // 1 minggu (7 hari)
 const MAX_TIMEOUT_MS = 2147483647; // Batas aman 32-bit signed integer untuk setTimeout (~24.8 hari)
 
