@@ -47,7 +47,8 @@ const {
   linkUser,
   recordUserGuild,
   unlinkUser,
-  getUserLanguage
+  getUserLanguage,
+  setUserLanguage
 } = require('./database');
 const {
   parseBeatmapInput,
@@ -55,76 +56,16 @@ const {
   parseMods,
   runInBatches,
   extractModsFromText,
-  getCanonicalBeatmapUrl,
-  getCanonicalScoreUrl,
   extractBeatmapFromMessage,
   extractBeatmapAndPlayerFromMessage
 } = require('./utils');
+const {
+  createScoreButtons,
+  createBeatmapButtons,
+  normalizeLanguageInput,
+  createLanguagePicker
+} = require('./components');
 const { t, formatError } = require('./i18n');
-
-function createScoreButtons(score, originalInput = null, lang = 'en') {
-  const row = new ActionRowBuilder();
-  const beatmap = score.beatmap || {};
-  const setId = beatmap.beatmapset_id || score.beatmapset?.id || beatmap.beatmapset?.id;
-  const beatmapUrl = getCanonicalBeatmapUrl(beatmap);
-  const scoreUrl = getCanonicalScoreUrl(score, originalInput);
-
-  if (score && score.id) {
-    row.addComponents(
-      new ButtonBuilder()
-        .setLabel(t(lang, 'btn_open_score'))
-        .setStyle(ButtonStyle.Link)
-        .setURL(scoreUrl)
-        .setEmoji('1572543237615386655')
-    );
-  }
-
-  row.addComponents(
-    new ButtonBuilder()
-      .setLabel(t(lang, 'btn_open_beatmap'))
-      .setStyle(ButtonStyle.Link)
-      .setURL(beatmapUrl)
-      .setEmoji('1572543237615386655')
-  );
-
-  if (setId) {
-    row.addComponents(
-      new ButtonBuilder()
-        .setLabel(t(lang, 'btn_download'))
-        .setStyle(ButtonStyle.Link)
-        .setURL(`https://beatconnect.io/b/${setId}`)
-        .setEmoji('📥')
-    );
-  }
-
-  return row;
-}
-
-function createBeatmapButtons(beatmap, originalInput = null, lang = 'en') {
-  const row = new ActionRowBuilder();
-  const setId = beatmap.beatmapset_id || beatmap.beatmapset?.id;
-  const beatmapUrl = getCanonicalBeatmapUrl(beatmap, originalInput);
-
-  row.addComponents(
-    new ButtonBuilder()
-      .setLabel(t(lang, 'btn_open_on_osu'))
-      .setStyle(ButtonStyle.Link)
-      .setURL(beatmapUrl)
-      .setEmoji('1572543237615386655')
-  );
-
-  if (setId) {
-    row.addComponents(
-      new ButtonBuilder()
-        .setLabel(t(lang, 'btn_download'))
-        .setStyle(ButtonStyle.Link)
-        .setURL(`https://beatconnect.io/b/${setId}`)
-        .setEmoji('📥')
-    );
-  }
-
-  return row;
-}
 
 /**
  * Handle prefix commands starting with ';'
@@ -510,12 +451,12 @@ async function handlePrefixCommand(message, osuApi) {
     }
   }
 
-  // 4. Specific Score: ;s, ;score, ;scorecard
-  if (['s', 'score', 'scorecard'].includes(cmd)) {
+  // 4. Specific Score: ;s, ;sc, ;score, ;scorecard
+  if (['s', 'sc', 'score', 'scorecard'].includes(cmd)) {
     if (args.length === 0) {
       return message.reply({ content: t(lang, 'scorecard_invalid_input') });
     }
-    const input = args[0];
+    const input = args.find(a => parseScoreInput(a)) || args[0];
     const parsed = parseScoreInput(input);
     if (!parsed) return message.reply({ content: t(lang, 'scorecard_invalid_input') });
     const scoreId = typeof parsed === 'object' ? parsed.id : parsed;
@@ -1101,7 +1042,27 @@ async function handlePrefixCommand(message, osuApi) {
     }
   }
 
-  // 12. Live Session Tracker hint: ;track
+  // 12. Language: ;lang, ;language (;lang en / ;lang id switches directly)
+  if (['lang', 'language'].includes(cmd)) {
+    const chosen = normalizeLanguageInput(args[0]);
+    if (chosen) {
+      setUserLanguage(message.author.id, chosen);
+      return message.reply({
+        content: t(chosen, chosen === 'id' ? 'lang_changed_id' : 'lang_changed_en')
+      });
+    }
+
+    try {
+      return await message.reply(createLanguagePicker(lang, message.author.id));
+    } catch (err) {
+      if (err.code === 50013 || err.message?.includes('Missing Permissions')) {
+        return await message.reply({ content: t(lang, 'lang_prefix_usage') }).catch(() => { });
+      }
+      throw err;
+    }
+  }
+
+  // 13. Live Session Tracker hint: ;track
   if (cmd === 'track') {
     return await message.reply({
       content: t(lang, 'track_prefix_hint')

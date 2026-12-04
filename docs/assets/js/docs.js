@@ -84,7 +84,7 @@ function getSections(lang) {
               <div class="text-xs font-bold text-sky-300 uppercase tracking-wider">Langkah 3</div>
               <h4 class="font-bold text-white text-sm">Pilih Bahasa (Opsional)</h4>
               <p class="text-xs text-slate-400 leading-relaxed">Bawaan bot adalah Bahasa Inggris. Kamu bisa beralih ke Bahasa Indonesia kapan saja per pengguna.</p>
-              ${codeBlock('/language lang:Indonesia', 'id')}
+              ${codeBlock(';lang id', 'id')}
             </div>
           </div>
 
@@ -141,7 +141,7 @@ function getSections(lang) {
                   <td><code class="code-chip">;t BTMC 5</code></td>
                 </tr>
                 <tr>
-                  <td><code class="code-chip">;s</code> <span class="text-xs text-slate-400">(;score, ;scorecard)</span></td>
+                  <td><code class="code-chip">;s</code> <span class="text-xs text-slate-400">(;sc, ;score, ;scorecard)</span></td>
                   <td><code class="code-chip">/scorecard</code></td>
                   <td>Kartu skor penuh dari tautan skor osu! atau ID skor tertentu.</td>
                   <td><code class="code-chip">;s https://osu.ppy.sh/scores/7265198407</code></td>
@@ -205,6 +205,12 @@ function getSections(lang) {
                   <td><code class="code-chip">/help</code>, <code class="code-chip">/about</code>, <code class="code-chip">/language</code>, <code class="code-chip">/github</code></td>
                   <td>Panduan perintah interaktif (<code class="code-chip">;lb help</code>, <code class="code-chip">;rl help</code>), info bot, dan pengaturan bahasa.</td>
                   <td><code class="code-chip">;help</code></td>
+                </tr>
+                <tr>
+                  <td><code class="code-chip">;lang</code> <span class="text-xs text-slate-400">(;language)</span></td>
+                  <td><code class="code-chip">/language</code></td>
+                  <td>Ganti bahasa bot. <code class="code-chip">;lang en</code> / <code class="code-chip">;lang id</code> langsung mengganti; <code class="code-chip">;lang</code> saja menampilkan tombol pilihan.</td>
+                  <td><code class="code-chip">;lang id</code></td>
                 </tr>
               </tbody>
             </table>
@@ -442,7 +448,7 @@ function getSections(lang) {
             <div class="text-xs font-bold text-sky-300 uppercase tracking-wider">Step 3</div>
             <h4 class="font-bold text-white text-sm">Choose Language (Optional)</h4>
             <p class="text-xs text-slate-400 leading-relaxed">English is enabled by default. Each user can switch between English and Bahasa Indonesia anytime.</p>
-            ${codeBlock('/language lang:English', 'en')}
+            ${codeBlock(';lang en', 'en')}
           </div>
         </div>
 
@@ -499,7 +505,7 @@ function getSections(lang) {
                 <td><code class="code-chip">;t BTMC 5</code></td>
               </tr>
               <tr>
-                <td><code class="code-chip">;s</code> <span class="text-xs text-slate-400">(;score, ;scorecard)</span></td>
+                <td><code class="code-chip">;s</code> <span class="text-xs text-slate-400">(;sc, ;score, ;scorecard)</span></td>
                 <td><code class="code-chip">/scorecard</code></td>
                 <td>Full score card for a specific osu! score URL or score ID.</td>
                 <td><code class="code-chip">;s https://osu.ppy.sh/scores/7265198407</code></td>
@@ -563,6 +569,12 @@ function getSections(lang) {
                 <td><code class="code-chip">/help</code>, <code class="code-chip">/about</code>, <code class="code-chip">/language</code>, <code class="code-chip">/github</code></td>
                 <td>Interactive help embeds (<code class="code-chip">;lb help</code>, <code class="code-chip">;rl help</code>), bot info, and language settings.</td>
                 <td><code class="code-chip">;help</code></td>
+              </tr>
+              <tr>
+                <td><code class="code-chip">;lang</code> <span class="text-xs text-slate-400">(;language)</span></td>
+                <td><code class="code-chip">/language</code></td>
+                <td>Change the bot language. <code class="code-chip">;lang en</code> / <code class="code-chip">;lang id</code> switch right away; plain <code class="code-chip">;lang</code> shows the picker buttons.</td>
+                <td><code class="code-chip">;lang en</code></td>
               </tr>
             </tbody>
           </table>

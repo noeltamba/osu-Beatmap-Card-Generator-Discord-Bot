@@ -24,6 +24,7 @@ const {
 const { t } = require('./i18n');
 
 const PAGE_SIZE = 15;
+const MAX_CUSTOM_ID_LENGTH = 100; // Discord component custom_id limit
 const GUILD_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
 // guildId -> { expiresAt: number, discordIds: Set<string> }
@@ -686,6 +687,10 @@ async function fetchBeatmapLeaderboardData({
             return true;
           });
           if (myMatching.length > 0) {
+            // Enrich missing PP (Loved/Unranked maps) before choosing the PB by PP
+            if (opts.sort === 'pp' && myMatching.some(sc => sc.pp == null)) {
+              await osuApi.enrichLeaderboardScores(myMatching, beatmap);
+            }
             pbScore = sortBeatmapScores(myMatching, opts.sort || 'score', beatmap)[0];
           }
         } else {
@@ -838,7 +843,19 @@ function encodeBeatmapLbCustomId(action, state) {
     : '-';
   const fcToken = state.fc === true ? '1' : (state.fc === false ? '0' : '-');
   const modeToken = state.mode || '-';
-  return `lb|${action}|${scopeChar}|${bmId}|${page}|${sort}|${modsToken}|${fcToken}|${modeToken}`;
+  const build = mods => `lb|${action}|${scopeChar}|${bmId}|${page}|${sort}|${mods}|${fcToken}|${modeToken}`;
+
+  let customId = build(modsToken);
+  if (customId.length > MAX_CUSTOM_ID_LENGTH && modsToken !== '-') {
+    // Drop trailing 2-char mod acronyms (keeping the exact '!' marker) until it fits Discord's limit
+    const exactMark = modsToken.endsWith('!') ? '!' : '';
+    let modsBody = exactMark ? modsToken.slice(0, -1) : modsToken;
+    while (modsBody.length > 0 && customId.length > MAX_CUSTOM_ID_LENGTH) {
+      modsBody = modsBody.slice(0, -2);
+      customId = build(modsBody ? `${modsBody}${exactMark}` : '-');
+    }
+  }
+  return customId.slice(0, MAX_CUSTOM_ID_LENGTH);
 }
 
 function decodeBeatmapLbCustomId(customId) {

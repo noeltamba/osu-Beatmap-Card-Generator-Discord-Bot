@@ -190,7 +190,7 @@ const translations = {
       '`;r [player]` — Recent score card with hit stats\n' +
       '`;rl [player] [opts]` — Up to 15 recent plays *(see `;rl help`)*\n' +
       '`;t [player] [1-10]` — Top plays list (1–10)\n' +
-      '`;s <link|id>` — Score card from a score link or ID',
+      '`;s <link|id>` / `;sc` — Score card from a score link or ID',
     help_field_lb_title: 'Leaderboards',
     help_field_lb_desc:
       '`;lb <map|reply> [opts]` — Global Top 50 + your PB *(see `;lb help`)*\n' +
@@ -206,7 +206,8 @@ const translations = {
       '`/track setup [channel]` / `remove` / `status` — Live gameplay session threads\n' +
       '`;b <link|id> [+mods]` — Beatmap info with modded stats\n' +
       '`;link <user>` / `;unlink` — Link or unlink your osu! account\n' +
-      '`;about` / `;github` — Bot info & repository • `/language`',
+      '`;lang [en|id]` — Change bot language *(or `/language`)*\n' +
+      '`;about` / `;github` — Bot info & repository',
     help_footer: '{version} • Use the buttons below for ;lb and ;rl guides',
 
     // Leaderboard Help Embed (;lb help / ;slb help)
@@ -279,6 +280,7 @@ const translations = {
     lang_btn_id: '🇮🇩 Indonesian',
     lang_changed_en: '✅ Language has been set to **English**.',
     lang_changed_id: '✅ Language has been set to **Indonesian**.',
+    lang_prefix_usage: '🌐 Use `;lang en` for English or `;lang id` for Indonesian.',
 
     // Card texts
     tbl_rank: '#',
@@ -616,7 +618,7 @@ const translations = {
       '`;r [pemain]` — Kartu skor terbaru lengkap dengan rincian hit\n' +
       '`;rl [pemain] [opsi]` — Hingga 15 skor terbaru *(lihat `;rl help`)*\n' +
       '`;t [pemain] [1-10]` — Daftar skor terbaik (1–10)\n' +
-      '`;s <tautan|id>` — Kartu skor dari tautan atau ID skor',
+      '`;s <tautan|id>` / `;sc` — Kartu skor dari tautan atau ID skor',
     help_field_lb_title: 'Leaderboard',
     help_field_lb_desc:
       '`;lb <beatmap|balas> [opsi]` — 50 besar global + skor terbaikmu *(lihat `;lb help`)*\n' +
@@ -632,7 +634,8 @@ const translations = {
       '`/track setup [kanal]` / `remove` / `status` — Thread sesi permainan langsung\n' +
       '`;b <tautan|id> [+mod]` — Info beatmap dan hitungan mod\n' +
       '`;link <nama>` / `;unlink` — Tautkan atau lepas akun osu!\n' +
-      '`;about` / `;github` — Info bot & repositori • `/language`',
+      '`;lang [en|id]` — Ganti bahasa bot *(atau `/language`)*\n' +
+      '`;about` / `;github` — Info bot & repositori',
     help_footer: '{version} • Pakai tombol di bawah untuk panduan ;lb dan ;rl',
 
     // Leaderboard Help Embed (;lb help / ;slb help)
@@ -705,6 +708,7 @@ const translations = {
     lang_btn_id: '🇮🇩 Bahasa Indonesia',
     lang_changed_en: '✅ Bahasa telah diubah ke **Bahasa Inggris**.',
     lang_changed_id: '✅ Bahasa telah diubah ke **Bahasa Indonesia**.',
+    lang_prefix_usage: '🌐 Pakai `;lang en` untuk Bahasa Inggris atau `;lang id` untuk Bahasa Indonesia.',
 
     // Card texts
     tbl_rank: '#',

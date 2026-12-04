@@ -17,7 +17,7 @@ const { generateSessionSummaryCard } = require('./sessionSummaryCardGenerator');
 const { BOT_VERSION, BOT_AVATAR_URL, getBrandAuthor, getAboutLinks } = require('./aboutEmbed');
 const database = require('./database');
 const { t, formatError } = require('./i18n');
-const { getCanonicalBeatmapUrl, getCanonicalScoreUrl } = require('./utils');
+const { createScoreButtons: defaultCreateScoreButtons } = require('./components');
 
 const TRACK_START_PREFIX = 'track_start|';
 const TRACK_CTRL_PREFIX = 'track_ctrl|';
@@ -84,44 +84,6 @@ const REQUIRED_HUB_PERMS = [
   { flag: PermissionsBitField.Flags.SendMessagesInThreads, name: 'Send Messages in Threads' },
   { flag: PermissionsBitField.Flags.ManageThreads, name: 'Manage Threads' }
 ];
-
-function defaultCreateScoreButtons(score, originalInput = null, lang = 'en') {
-  const row = new ActionRowBuilder();
-  const beatmap = score.beatmap || {};
-  const setId = beatmap.beatmapset_id || score.beatmapset?.id || beatmap.beatmapset?.id;
-  const beatmapUrl = getCanonicalBeatmapUrl(beatmap);
-  const scoreUrl = getCanonicalScoreUrl(score, originalInput);
-
-  if (score && score.id) {
-    row.addComponents(
-      new ButtonBuilder()
-        .setLabel(t(lang, 'btn_open_score'))
-        .setStyle(ButtonStyle.Link)
-        .setURL(scoreUrl)
-        .setEmoji('1572543237615386655')
-    );
-  }
-
-  row.addComponents(
-    new ButtonBuilder()
-      .setLabel(t(lang, 'btn_open_beatmap'))
-      .setStyle(ButtonStyle.Link)
-      .setURL(beatmapUrl)
-      .setEmoji('1572543237615386655')
-  );
-
-  if (setId) {
-    row.addComponents(
-      new ButtonBuilder()
-        .setLabel(t(lang, 'btn_download'))
-        .setStyle(ButtonStyle.Link)
-        .setURL(`https://beatconnect.io/b/${setId}`)
-        .setEmoji('📥')
-    );
-  }
-
-  return row;
-}
 
 function isTrackAdmin(memberPermissions) {
   if (!memberPermissions || typeof memberPermissions.has !== 'function') return false;

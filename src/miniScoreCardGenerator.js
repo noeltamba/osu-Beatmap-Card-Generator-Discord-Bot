@@ -122,10 +122,11 @@ async function generateMiniScoreCard(score, user = {}, options = {}) {
   const isFailed = score.passed === false || String(score.rank || '').toUpperCase() === 'F';
 
   // Calculate local PP if missing
-  if (beatmap.id && ((!isFailed && (!score.pp || score.if_fc_pp == null)) || (isFailed && score.fail_pp == null))) {
+  if (beatmap.id && !score._ppCalculated && ((!isFailed && (!score.pp || score.if_fc_pp == null)) || (isFailed && score.fail_pp == null))) {
     try {
       const calc = await calculateScorePp(score, beatmap);
       if (calc) {
+        score._ppCalculated = true;
         if (!isFailed) {
           if (calc.pp != null && (!score.pp || !isRanked)) {
             score.pp = calc.pp;

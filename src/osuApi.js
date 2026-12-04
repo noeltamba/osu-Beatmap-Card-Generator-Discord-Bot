@@ -556,6 +556,9 @@ class OsuApi {
       try {
         const ppResult = await calculateScorePp(score);
         if (ppResult) {
+          // Mark as calculated so card generators don't re-run rosu-pp-js
+          // (e.g. Full Combo scores legitimately keep if_fc_pp = null).
+          score._ppCalculated = true;
           if (isFailed) {
             // Failed scores do not have valid play PP, If FC PP, or PP breakdown
             score.pp = null;

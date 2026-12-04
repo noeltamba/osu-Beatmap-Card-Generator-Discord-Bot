@@ -212,7 +212,8 @@ A high-performance Discord bot generating visually stunning, frosted-glass score
   * `;r` / `;recent` $\rightarrow$ Comprehensive recent score card.
   * `;t` / `;top` $\rightarrow$ Top performance plays leaderboard (e.g. `;t 5`).
   * `;b` / `;map` $\rightarrow$ Beatmap info card with mod calculation (e.g. `;b 129891 +HDDT`).
-  * `;s` / `;score` $\rightarrow$ Specific score card from URL or ID.
+  * `;s` / `;sc` / `;score` $\rightarrow$ Specific score card from URL or ID.
+  * `;lang [en|id]` $\rightarrow$ Change bot language (no argument shows the picker buttons).
   * `;link` & `;unlink` $\rightarrow$ Quick profile linking directly from chat.
   * `;help` $\rightarrow$ Interactive prefix commands help menu.
 * **🎴 New Mini Score Card (`/miniscorecard` & `;m`)**:
@@ -266,10 +267,11 @@ You can also use the lightning-fast `;` prefix directly in chat without opening 
 | `;miniscorecard` | `;m`, `;mini` | Compact mini score card | `;m` • `;m Utami` • `;m 1` • `;m Utami 1` |
 | `;recent` | `;r`, `;rs` | Detailed full score card | `;r` • `;r Utami` |
 | `;top` | `;t`, `;best` | Top performance plays card | `;t` • `;t 5` • `;t Utami 5` |
-| `;scorecard` | `;s`, `;score` | Score card from score URL or ID | `;s 7265198407` |
+| `;scorecard` | `;s`, `;sc`, `;score` | Score card from score URL or ID | `;sc 7265198407` |
 | `;beatmap` | `;b`, `;map` | Beatmap info card with mods | `;b 129891 +HDDT` |
 | `;link` | - | Link Discord account to osu! user | `;link Utami` |
 | `;unlink` | - | Unlink osu! account | `;unlink` |
+| `;lang` | `;language` | Change bot language; no argument shows the EN / ID picker buttons | `;lang` • `;lang en` • `;lang id` |
 | `;about` | `;info`, `;botinfo` | Compact executive bot card with highlights, quick start, and link buttons | `;about` |
 | `;github` | `;repo` | Official GitHub repository link | `;github` |
 | `;help` | `;h`, `;commands` | Categorized command guide with quick-jump buttons for `;lb help` & `;rl help` | `;help` • `;help lb` • `;help rl` |

@@ -111,10 +111,11 @@ async function generateScoreCard(score, user, options = {}) {
   const isFailed = score.passed === false || String(score.rank || '').toUpperCase() === 'F';
 
   // If score does not have PP or ifFc/breakdown yet, calculate PP locally (only if not failed)
-  if (beatmap.id && (!score.pp || score.if_fc_pp == null || !score.pp_breakdown) && !isFailed) {
+  if (beatmap.id && !score._ppCalculated && (!score.pp || score.if_fc_pp == null || !score.pp_breakdown) && !isFailed) {
     try {
       const calc = await calculateScorePp(score, beatmap);
       if (calc) {
+        score._ppCalculated = true;
         if (calc.pp != null && (!score.pp || !isRanked)) {
           score.pp = calc.pp;
         }

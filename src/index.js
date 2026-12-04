@@ -76,10 +76,9 @@ const {
   extractAllScoreUrls,
   parseMods,
   runInBatches,
-  extractModsFromText,
-  getCanonicalBeatmapUrl,
-  getCanonicalScoreUrl
+  extractModsFromText
 } = require('./utils');
+const { createScoreButtons, createBeatmapButtons, createLanguagePicker, parseLanguageButtonId } = require('./components');
 const { t, formatError } = require('./i18n');
 const { setupBotPresence } = require('./presenceManager');
 
@@ -742,70 +741,6 @@ const trackManager = new TrackManager({
   createScoreButtons
 });
 
-function createScoreButtons(score, originalInput = null, lang = 'en') {
-  const row = new ActionRowBuilder();
-  const beatmap = score.beatmap || {};
-  const setId = beatmap.beatmapset_id || score.beatmapset?.id || beatmap.beatmapset?.id;
-  const beatmapUrl = getCanonicalBeatmapUrl(beatmap);
-  const scoreUrl = getCanonicalScoreUrl(score, originalInput);
-
-  if (score && score.id) {
-    row.addComponents(
-      new ButtonBuilder()
-        .setLabel(t(lang, 'btn_open_score'))
-        .setStyle(ButtonStyle.Link)
-        .setURL(scoreUrl)
-        .setEmoji('1572543237615386655')
-    );
-  }
-
-  row.addComponents(
-    new ButtonBuilder()
-      .setLabel(t(lang, 'btn_open_beatmap'))
-      .setStyle(ButtonStyle.Link)
-      .setURL(beatmapUrl)
-      .setEmoji('1572543237615386655')
-  );
-
-  if (setId) {
-    row.addComponents(
-      new ButtonBuilder()
-        .setLabel(t(lang, 'btn_download'))
-        .setStyle(ButtonStyle.Link)
-        .setURL(`https://beatconnect.io/b/${setId}`)
-        .setEmoji('📥')
-    );
-  }
-
-  return row;
-}
-
-function createBeatmapButtons(beatmap, originalInput = null, lang = 'en') {
-  const row = new ActionRowBuilder();
-  const setId = beatmap.beatmapset_id || beatmap.beatmapset?.id;
-  const beatmapUrl = getCanonicalBeatmapUrl(beatmap, originalInput);
-
-  row.addComponents(
-    new ButtonBuilder()
-      .setLabel(t(lang, 'btn_open_on_osu'))
-      .setStyle(ButtonStyle.Link)
-      .setURL(beatmapUrl)
-      .setEmoji('1572543237615386655')
-  );
-
-  if (setId) {
-    row.addComponents(
-      new ButtonBuilder()
-        .setLabel(t(lang, 'btn_download'))
-        .setStyle(ButtonStyle.Link)
-        .setURL(`https://beatconnect.io/b/${setId}`)
-        .setEmoji('📥')
-    );
-  }
-
-  return row;
-}
-
 // Presence management (7-day update status window with automatic revert) is handled by ./presenceManager
 
 client.once(Events.ClientReady, async () => {
@@ -876,10 +811,15 @@ client.on(Events.InteractionCreate, async interaction => {
 
   // Handle Interactive Buttons
   if (interaction.isButton()) {
-    if (interaction.customId === 'set_lang_en' || interaction.customId === 'set_lang_id') {
-      const chosenLang = interaction.customId === 'set_lang_id' ? 'id' : 'en';
+    const langBtn = parseLanguageButtonId(interaction.customId);
+    if (langBtn) {
+      const chosenLang = langBtn.lang;
       setUserLanguage(interaction.user.id, chosenLang);
       const confirmText = t(chosenLang, chosenLang === 'id' ? 'lang_changed_id' : 'lang_changed_en');
+      // Public ;lang picker clicked by someone else: change only their language, keep the message
+      if (langBtn.ownerId && langBtn.ownerId !== interaction.user.id) {
+        return interaction.reply({ content: confirmText, ephemeral: true });
+      }
       return interaction.update({
         content: confirmText,
         embeds: [],
@@ -990,6 +930,10 @@ client.on(Events.InteractionCreate, async interaction => {
         });
       } catch (err) {
         console.error('Error updating Beatmap Leaderboard button:', err.message);
+        await interaction.followUp({
+          content: t(btnLang, 'lb_error', { message: formatError(btnLang, err) }),
+          ephemeral: true
+        }).catch(() => { });
       }
       return;
     }
@@ -1052,6 +996,10 @@ client.on(Events.InteractionCreate, async interaction => {
         });
       } catch (err) {
         console.error('Error updating Server PP Leaderboard button:', err.message);
+        await interaction.followUp({
+          content: t(btnLang, 'lb_error', { message: formatError(btnLang, err) }),
+          ephemeral: true
+        }).catch(() => { });
       }
       return;
     }
@@ -1073,28 +1021,8 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     const currentLang = getUserLanguage(interaction.user.id);
-    const currentLangLabel = t(currentLang, currentLang === 'id' ? 'lang_btn_id' : 'lang_btn_en');
-
-    const embed = new EmbedBuilder()
-      .setColor('#38bdf8')
-      .setTitle(t(currentLang, 'lang_embed_title'))
-      .setDescription(t(currentLang, 'lang_embed_desc', { currentLang: currentLangLabel }))
-      .setThumbnail('https://assets.ppy.sh/wiki/images/shared/osu-logo.png');
-
-    const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId('set_lang_en')
-        .setLabel(t(currentLang, 'lang_btn_en'))
-        .setStyle(currentLang === 'en' ? ButtonStyle.Success : ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId('set_lang_id')
-        .setLabel(t(currentLang, 'lang_btn_id'))
-        .setStyle(currentLang === 'id' ? ButtonStyle.Success : ButtonStyle.Secondary)
-    );
-
     return interaction.reply({
-      embeds: [embed],
-      components: [row],
+      ...createLanguagePicker(currentLang),
       ephemeral: true
     });
   }
