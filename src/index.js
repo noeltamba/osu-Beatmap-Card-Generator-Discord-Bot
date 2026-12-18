@@ -29,6 +29,7 @@ const {
 } = require('./recentListFilter');
 const { generateMiniScoreCard } = require('./miniScoreCardGenerator');
 const { generateProfileCard } = require('./profileCardGenerator');
+const { generateMiniProfileCard } = require('./miniProfileCardGenerator');
 const { generateVersusCard } = require('./versusCardGenerator');
 const {
   generateBeatmapLeaderboardCard,
@@ -451,16 +452,16 @@ const profileCommand = new SlashCommandBuilder()
 
 const pcardCommand = new SlashCommandBuilder()
   .setName('pcard')
-  .setDescription(t('en', 'cmd_profile_desc'))
+  .setDescription(t('en', 'cmd_pcard_desc'))
   .setDescriptionLocalizations({
-    id: t('id', 'cmd_profile_desc')
+    id: t('id', 'cmd_pcard_desc')
   })
   .addStringOption(option =>
     option
       .setName('player')
-      .setDescription(t('en', 'cmd_profile_player'))
+      .setDescription(t('en', 'cmd_pcard_player'))
       .setDescriptionLocalizations({
-        id: t('id', 'cmd_profile_player')
+        id: t('id', 'cmd_pcard_player')
       })
       .setRequired(false)
   );
@@ -1486,8 +1487,9 @@ client.on(Events.InteractionCreate, async interaction => {
     return;
   }
 
-  // 10. Handle /profile or /pcard command
+  // 10. Handle /profile (full) or /pcard (ultra-compact mini) command
   if (interaction.commandName === 'profile' || interaction.commandName === 'pcard') {
+    const isMiniPcard = interaction.commandName === 'pcard';
     let targetPlayer = interaction.options.getString('player');
 
     if (!targetPlayer) {
@@ -1505,10 +1507,14 @@ client.on(Events.InteractionCreate, async interaction => {
 
     try {
       const user = await osuApi.getUser(targetPlayer);
-      const topScores = await osuApi.getUserBestScore(user.id, 25).catch(() => []);
+      const topScores = await osuApi.getUserBestScore(user.id, isMiniPcard ? 15 : 25).catch(() => []);
 
-      const imageBuffer = await generateProfileCard(user, topScores, { lang });
-      const attachment = new AttachmentBuilder(imageBuffer, { name: `profile_${user.username}.png` });
+      const imageBuffer = isMiniPcard
+        ? await generateMiniProfileCard(user, topScores, { lang })
+        : await generateProfileCard(user, topScores, { lang });
+      const attachment = new AttachmentBuilder(imageBuffer, {
+        name: `${isMiniPcard ? 'pcard' : 'profile'}_${user.username}.png`
+      });
       const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setLabel(t(lang, 'btn_open_profile'))

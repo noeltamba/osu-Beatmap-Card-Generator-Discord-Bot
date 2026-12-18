@@ -17,6 +17,7 @@ const {
 } = require('./recentListFilter');
 const { generateMiniScoreCard } = require('./miniScoreCardGenerator');
 const { generateProfileCard } = require('./profileCardGenerator');
+const { generateMiniProfileCard } = require('./miniProfileCardGenerator');
 const { generateVersusCard } = require('./versusCardGenerator');
 const {
   generateBeatmapLeaderboardCard,
@@ -477,8 +478,37 @@ async function handlePrefixCommand(message, osuApi) {
     }
   }
 
-  // 5. Profile Card: ;pcard, ;profile, ;p, ;user
-  if (['pcard', 'profile', 'p', 'user'].includes(cmd)) {
+  // 5a. Mini Profile Card (Simple Ultra-Compact): ;pcard, ;miniprofile
+  if (['pcard', 'miniprofile'].includes(cmd)) {
+    let player = args.length > 0 ? args.join(' ') : null;
+    if (!player) {
+      const linked = getLinkedUser(message.author.id);
+      if (!linked) return message.reply({ content: t(lang, 'profile_not_linked') });
+      player = linked.osuUsername;
+    }
+
+    try {
+      await message.channel.sendTyping().catch(() => { });
+      const user = await osuApi.getUser(player);
+      const topScores = await osuApi.getUserBestScore(user.id, 15).catch(() => []);
+
+      const imageBuffer = await generateMiniProfileCard(user, topScores, { lang });
+      const attachment = new AttachmentBuilder(imageBuffer, { name: `pcard_${user.username}.png` });
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setLabel(t(lang, 'btn_open_profile'))
+          .setStyle(ButtonStyle.Link)
+          .setURL(`https://osu.ppy.sh/users/${user.id}`)
+      );
+      return message.reply({ files: [attachment], components: [row] });
+    } catch (err) {
+      console.error(`Error in ;${cmd}:`, err.message);
+      return message.reply({ content: t(lang, 'profile_error', { message: formatError(lang, err) }) }).catch(() => { });
+    }
+  }
+
+  // 5b. Full Profile Card: ;profile, ;p, ;user
+  if (['profile', 'p', 'user'].includes(cmd)) {
     let player = args.length > 0 ? args.join(' ') : null;
     if (!player) {
       const linked = getLinkedUser(message.author.id);

@@ -55,8 +55,10 @@ const translations = {
     cmd_miniscorecard_player: 'osu! player username (optional if linked)',
     cmd_miniscorecard_link: 'osu! score link (e.g. https://osu.ppy.sh/scores/7265198407) or Score ID',
     cmd_miniscorecard_top: 'Show a specific top play rank (1 - 100, e.g. 1 for #1)',
-    cmd_profile_desc: 'Show a profile card with skill breakdown and Bancho stats',
+    cmd_profile_desc: 'Show a full profile card with skill breakdown and Bancho stats',
     cmd_profile_player: 'osu! player username (optional if linked)',
+    cmd_pcard_desc: 'Show an ultra-compact mini profile card (simple version)',
+    cmd_pcard_player: 'osu! player username (optional if linked)',
     cmd_compare_desc: 'Check a player\'s personal best score on a beatmap',
     cmd_compare_player: 'osu! player username (optional if linked)',
     cmd_compare_beatmap: 'Beatmap link (e.g. https://osu.ppy.sh/b/12345) or Beatmap ID',
@@ -198,7 +200,8 @@ const translations = {
       '`;slb pp` / `;servertop` — Server overall PP rankings',
     help_field_profile_title: 'Profiles & 1v1',
     help_field_profile_desc:
-      '`;p [player]` — Profile card with Aim / Speed / Acc breakdown\n' +
+      '`;pcard [player]` — Ultra-compact mini profile card *(simple version)*\n' +
+      '`;profile [player]` / `;p` — Full profile card with Aim / Speed / Acc donut\n' +
       '`;vs <p1> [p2]` — 1v1 comparison on a beatmap or profile\n' +
       '`;c [player]` — Check beatmap PB *(reply to a score)*',
     help_field_other_title: 'Live Tracker, Beatmaps & Account',
@@ -483,8 +486,10 @@ const translations = {
     cmd_miniscorecard_player: 'Nama pemain osu! (opsional jika sudah ditautkan)',
     cmd_miniscorecard_link: 'Tautan skor osu! (cth: https://osu.ppy.sh/scores/7265198407) atau ID skor',
     cmd_miniscorecard_top: 'Tampilkan peringkat skor terbaik tertentu (1 - 100, cth: 1 untuk #1)',
-    cmd_profile_desc: 'Tampilkan kartu profil dengan rincian skill dan statistik Bancho',
+    cmd_profile_desc: 'Tampilkan kartu profil lengkap dengan rincian skill dan statistik Bancho',
     cmd_profile_player: 'Nama pemain osu! (opsional jika sudah ditautkan)',
+    cmd_pcard_desc: 'Tampilkan kartu profil mini super ringkas (versi simpel)',
+    cmd_pcard_player: 'Nama pemain osu! (opsional jika sudah ditautkan)',
     cmd_compare_desc: 'Cek skor terbaik seorang pemain di beatmap tertentu',
     cmd_compare_player: 'Nama pemain osu! (opsional jika sudah ditautkan)',
     cmd_compare_beatmap: 'Tautan beatmap (cth: https://osu.ppy.sh/b/12345) atau ID beatmap',
@@ -626,7 +631,8 @@ const translations = {
       '`;slb pp` / `;servertop` — Peringkat total PP di server Discord',
     help_field_profile_title: 'Profil & 1v1',
     help_field_profile_desc:
-      '`;p [pemain]` — Kartu profil dengan diagram Aim / Speed / Acc\n' +
+      '`;pcard [pemain]` — Kartu profil mini super ringkas *(versi simpel)*\n' +
+      '`;profile [pemain]` / `;p` — Kartu profil lengkap dengan diagram Aim / Speed / Acc\n' +
       '`;vs <p1> [p2]` — Perbandingan 1v1 di beatmap atau profil\n' +
       '`;c [pemain]` — Cek skor terbaik di beatmap *(balas pesan skor)*',
     help_field_other_title: 'Pelacak Langsung, Beatmap & Akun',
