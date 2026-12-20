@@ -118,13 +118,15 @@ async function generateMiniProfileCard(user, topScores = [], options = {}) {
   const avatarUrl = user.avatar_url || `https://a.ppy.sh/${user.id || 1}`;
   const countryCode = user.country?.code || user.country_code || '';
   const flagUrl = countryCode ? `https://osu.ppy.sh/images/flags/${countryCode.toUpperCase()}.png` : null;
+  const bobaPath = path.join(__dirname, '..', 'assets', 'images', 'Columbina Boba.jpg');
 
-  const [skills, coverImg, avatarImg, flagImg, icoHeart] = await Promise.all([
+  const [skills, coverImg, avatarImg, flagImg, icoHeart, bobaImg] = await Promise.all([
     calculatePlayerSkills(topScores, lang),
     coverUrl ? loadImage(coverUrl).catch(() => null) : Promise.resolve(null),
     loadImage(avatarUrl).catch(() => null),
     flagUrl ? loadImage(flagUrl).catch(() => null) : Promise.resolve(null),
-    user.is_supporter ? getIcon('heart', '#f472b6', 11, { fill: '#f472b6', strokeWidth: 1 }).catch(() => null) : Promise.resolve(null)
+    user.is_supporter ? getIcon('heart', '#f472b6', 11, { fill: '#f472b6', strokeWidth: 1 }).catch(() => null) : Promise.resolve(null),
+    loadImage(bobaPath).catch(() => null)
   ]);
 
   const theme = PLAYSTYLE_THEMES[skills.archetype] || PLAYSTYLE_THEMES.all_rounder;
@@ -433,6 +435,7 @@ async function generateMiniProfileCard(user, topScores = [], options = {}) {
   ];
 
   let rightCursor = width - padX;
+  let leftmostPillX = width - padX;
   const gPillY = bottomY + 2;
   const gPillH = 24;
 
@@ -443,6 +446,7 @@ async function generateMiniProfileCard(user, topScores = [], options = {}) {
     const cntW = ctx.measureText(g.count).width;
     const pillW = lblW + cntW + 20;
     const pillX = rightCursor - pillW;
+    leftmostPillX = pillX;
 
     ctx.save();
     ctx.fillStyle = g.bg;
@@ -464,6 +468,64 @@ async function generateMiniProfileCard(user, topScores = [], options = {}) {
 
     rightCursor = pillX - 6;
   }
+
+  // Center Watermark in the gap between the skill bar (left) and grade chips (right)
+  const wmGapLeft = barX + barW;
+  const wmGapRight = leftmostPillX;
+  const wmGapW = wmGapRight - wmGapLeft;
+  const wmCenterX = (wmGapLeft + wmGapRight) / 2;
+  const wmCenterY = gPillY + (gPillH / 2);
+
+  const wmText = 'Columbina';
+  const wmIconSize = bobaImg ? 15 : 0;
+  const wmIconGap = bobaImg ? 5 : 0;
+
+  ctx.save();
+  ctx.font = `600 9.5px ${FONT_STACK}`;
+  const wmTextW = ctx.measureText(wmText).width;
+  const wmFullW = wmIconSize + wmIconGap + wmTextW;
+
+  if (wmGapW >= wmFullW + 10) {
+    const startX = wmCenterX - (wmFullW / 2);
+    if (bobaImg) {
+      const iconY = wmCenterY - (wmIconSize / 2);
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.arc(startX + (wmIconSize / 2), wmCenterY, wmIconSize / 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(bobaImg, startX, iconY, wmIconSize, wmIconSize);
+      ctx.restore();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(startX + (wmIconSize / 2), wmCenterY, wmIconSize / 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.fillText(wmText, startX + wmIconSize + wmIconGap, gPillY + 15.5);
+  } else if (bobaImg && wmGapW >= wmIconSize + 10) {
+    // Narrow gap fallback: icon only so it never collides with grade chips
+    const iconX = wmCenterX - (wmIconSize / 2);
+    const iconY = wmCenterY - (wmIconSize / 2);
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.arc(wmCenterX, wmCenterY, wmIconSize / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(bobaImg, iconX, iconY, wmIconSize, wmIconSize);
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(wmCenterX, wmCenterY, wmIconSize / 2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
 
   // Outer Frosted Glass Border & Subtle Bottom Accent Line
   ctx.save();
