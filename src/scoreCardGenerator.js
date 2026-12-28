@@ -235,6 +235,24 @@ async function generateScoreCard(score, user, options = {}) {
   ctx.fillText(idText, currentBadgeX + (idW / 2), topY + 17);
   currentBadgeX += idW + 10;
 
+  // Optional Top Play rank badge (shown for ;top <player> <rank> / /top rank:<n>)
+  if (options.topRank != null && Number(options.topRank) >= 1) {
+    const rankText = `TOP #${Number(options.topRank)}`;
+    ctx.font = `bold 12px ${FONT_STACK}`;
+    const rankW = ctx.measureText(rankText).width + 22;
+    ctx.fillStyle = 'rgba(245, 196, 81, 0.16)';
+    ctx.beginPath();
+    ctx.roundRect(currentBadgeX, topY, rankW, 26, 6);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 196, 81, 0.50)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#f5c451';
+    ctx.textAlign = 'center';
+    ctx.fillText(rankText, currentBadgeX + (rankW / 2), topY + 17);
+    currentBadgeX += rankW + 10;
+  }
+
   // Time played on right top
   if (timeText) {
     ctx.textAlign = 'right';

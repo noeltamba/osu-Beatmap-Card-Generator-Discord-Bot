@@ -55,6 +55,15 @@ const {
   resolveHelpNavPayload,
   resolveHelpNavPlainText
 } = require('./helpEmbeds');
+const {
+  PATCH_NAV_PREFIX,
+  loadPatchNotes,
+  parsePatchNotesArgs,
+  createPatchNotesMessage,
+  createPatchNotesPlainText,
+  resolvePatchNavPayload,
+  resolvePatchNavPlainText
+} = require('./patchNotes');
 const { handlePrefixCommand } = require('./prefixHandler');
 const {
   TrackManager,
@@ -379,6 +388,17 @@ const topCommand = new SlashCommandBuilder()
       })
       .setMinValue(1)
       .setMaxValue(10)
+      .setRequired(false)
+  )
+  .addIntegerOption(option =>
+    option
+      .setName('rank')
+      .setDescription(t('en', 'cmd_top_rank'))
+      .setDescriptionLocalizations({
+        id: t('id', 'cmd_top_rank')
+      })
+      .setMinValue(1)
+      .setMaxValue(100)
       .setRequired(false)
   );
 
@@ -736,6 +756,23 @@ const trackCommand = new SlashCommandBuilder()
       })
   );
 
+const patchnotesCommand = new SlashCommandBuilder()
+  .setName('patchnotes')
+  .setDescription(t('en', 'cmd_patchnotes_desc'))
+  .setDescriptionLocalizations({
+    id: t('id', 'cmd_patchnotes_desc')
+  })
+  .addStringOption(option =>
+    option
+      .setName('version')
+      .setDescription(t('en', 'cmd_patchnotes_version'))
+      .setDescriptionLocalizations({
+        id: t('id', 'cmd_patchnotes_version')
+      })
+      .setAutocomplete(true)
+      .setRequired(false)
+  );
+
 const trackManager = new TrackManager({
   client,
   osuApi,
@@ -780,7 +817,8 @@ client.once(Events.ClientReady, async () => {
       vsCommand,
       githubCommand,
       aboutCommand,
-      helpCommand
+      helpCommand,
+      patchnotesCommand
     ]);
     console.log('✅ All Slash Commands registered successfully!\n');
   } catch (err) {
@@ -808,6 +846,26 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       return;
     }
+  }
+
+  // Handle Autocomplete (e.g. /patchnotes version selector)
+  if (interaction.isAutocomplete()) {
+    if (interaction.commandName === 'patchnotes') {
+      const focused = (interaction.options.getFocused() || '').toLowerCase().replace(/^v/, '');
+      const releases = loadPatchNotes();
+      const choices = [
+        { name: 'latest (newest release)', value: 'latest' },
+        { name: 'list (all versions)', value: 'list' },
+        ...releases.map(r => ({
+          name: `v${r.version} — ${r.summary}`.slice(0, 100),
+          value: r.version
+        }))
+      ]
+        .filter(c => c.name.toLowerCase().includes(focused) || c.value.toLowerCase().includes(focused))
+        .slice(0, 25);
+      return interaction.respond(choices).catch(() => { });
+    }
+    return;
   }
 
   // Handle Interactive Buttons
@@ -857,6 +915,25 @@ client.on(Events.InteractionCreate, async interaction => {
           }
         }
         console.error('Error updating Help navigation button:', err.message);
+      }
+      return;
+    }
+
+    // Patch Notes Interactive Navigation Buttons (Older / All Versions / Newer)
+    if (interaction.customId.startsWith(PATCH_NAV_PREFIX)) {
+      const btnLang = getUserLanguage(interaction.user.id);
+      const payload = resolvePatchNavPayload(interaction.customId, btnLang);
+      if (!payload) return;
+      try {
+        return await interaction.update(payload);
+      } catch (err) {
+        if (err.code === 50013 || err.message?.includes('Missing Permissions')) {
+          const fallbackText = resolvePatchNavPlainText(interaction.customId, btnLang);
+          if (fallbackText) {
+            return await interaction.reply({ content: fallbackText, ephemeral: true }).catch(() => { });
+          }
+        }
+        console.error('Error updating Patch Notes navigation button:', err.message);
       }
       return;
     }
@@ -1198,6 +1275,7 @@ client.on(Events.InteractionCreate, async interaction => {
   if (interaction.commandName === 'top') {
     let targetPlayer = interaction.options.getString('player');
     const count = interaction.options.getInteger('count') || 10;
+    const rank = interaction.options.getInteger('rank');
 
     if (!targetPlayer) {
       const linked = getLinkedUser(interaction.user.id);
@@ -1214,6 +1292,33 @@ client.on(Events.InteractionCreate, async interaction => {
 
     try {
       const user = await osuApi.getUser(targetPlayer);
+
+      // Single specific top play mode (e.g. /top player:mrekk rank:20)
+      if (rank != null && rank >= 1) {
+        const scores = await osuApi.getUserBestScore(user.id, rank);
+        if (!scores || scores.length === 0) {
+          return interaction.editReply({
+            content: t(lang, 'top_no_scores', { username: user.username })
+          });
+        }
+        if (scores.length < rank) {
+          return interaction.editReply({
+            content: t(lang, 'top_rank_not_found', { username: user.username, rank, total: scores.length })
+          });
+        }
+
+        const score = scores[rank - 1];
+        await osuApi.enrichScoreWithBeatmapAndMods(score);
+        const imageBuffer = await generateScoreCard(score, user, { lang, topRank: rank });
+        const attachment = new AttachmentBuilder(imageBuffer, { name: `top_${user.username}_${rank}.png` });
+        const row = createScoreButtons(score, null, lang);
+
+        return interaction.editReply({
+          files: [attachment],
+          components: [row]
+        });
+      }
+
       const scores = await osuApi.getUserBestScore(user.id, count);
 
       if (!scores || scores.length === 0) {
@@ -1934,6 +2039,14 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       return interaction.reply(replyPayload).catch(() => {});
     }
+  }
+
+  // 18. Handle /patchnotes command
+  if (interaction.commandName === 'patchnotes') {
+    const version = interaction.options.getString('version');
+    const parsed = parsePatchNotesArgs(version ? [version] : []);
+    const payload = createPatchNotesMessage(parsed, lang);
+    return interaction.reply(payload);
   }
 });
 

@@ -44,6 +44,11 @@ const {
   createRlHelpPlainText
 } = require('./helpEmbeds');
 const {
+  parsePatchNotesArgs,
+  createPatchNotesMessage,
+  createPatchNotesPlainText
+} = require('./patchNotes');
+const {
   getLinkedUser,
   linkUser,
   recordUserGuild,
@@ -73,6 +78,64 @@ const { t, formatError } = require('./i18n');
  * @param {import('discord.js').Message} message 
  * @param {object} osuApi 
  */
+function parseTopArgs(args = []) {
+  let player = null;
+  let count = 10;
+  let rank = null;
+
+  const parseToken = (token) => {
+    if (!token) return null;
+    const hashMatch = token.match(/^#(\d+)$/);
+    if (hashMatch) {
+      const n = parseInt(hashMatch[1], 10);
+      if (n >= 1 && n <= 100) return { type: 'rank', value: n };
+    }
+    const rankEqMatch = token.match(/^rank=(\d+)$/i);
+    if (rankEqMatch) {
+      const n = parseInt(rankEqMatch[1], 10);
+      if (n >= 1 && n <= 100) return { type: 'rank', value: n };
+    }
+    if (/^\d+$/.test(token)) {
+      const n = parseInt(token, 10);
+      if (n >= 1 && n <= 10) return { type: 'count', value: n };
+      if (n >= 11 && n <= 100) return { type: 'rank', value: n };
+    }
+    return null;
+  };
+
+  if (args.length === 1) {
+    const parsed = parseToken(args[0]);
+    if (parsed?.type === 'rank') {
+      rank = parsed.value;
+    } else if (parsed?.type === 'count') {
+      count = parsed.value;
+    } else {
+      player = args[0];
+    }
+  } else if (args.length >= 2) {
+    const first = parseToken(args[0]);
+    const last = parseToken(args[args.length - 1]);
+
+    if (first?.type === 'rank') {
+      rank = first.value;
+      player = args.slice(1).join(' ');
+    } else if (last?.type === 'rank') {
+      rank = last.value;
+      player = args.slice(0, -1).join(' ');
+    } else if (first?.type === 'count') {
+      count = first.value;
+      player = args.slice(1).join(' ');
+    } else if (last?.type === 'count') {
+      count = last.value;
+      player = args.slice(0, -1).join(' ');
+    } else {
+      player = args.join(' ');
+    }
+  }
+
+  return { player, count, rank };
+}
+
 function parseMiniScoreArgs(args = []) {
   let player = null;
   let topIndex = null;
@@ -396,30 +459,10 @@ async function handlePrefixCommand(message, osuApi) {
     }
   }
 
-  // 3. Top Plays (Leaderboard): ;t, ;top, ;best
+  // 3. Top Plays (Leaderboard or single ranked top play): ;t, ;top, ;best
   if (['t', 'top', 'best'].includes(cmd)) {
-    let player = null;
-    let count = 10;
-
-    if (args.length === 0) {
-      // defaults
-    } else if (args.length === 1) {
-      if (/^\d+$/.test(args[0]) && parseInt(args[0], 10) >= 1 && parseInt(args[0], 10) <= 10) {
-        count = parseInt(args[0], 10);
-      } else {
-        player = args[0];
-      }
-    } else {
-      if (/^\d+$/.test(args[0]) && parseInt(args[0], 10) >= 1 && parseInt(args[0], 10) <= 10) {
-        count = parseInt(args[0], 10);
-        player = args.slice(1).join(' ');
-      } else if (/^\d+$/.test(args[args.length - 1]) && parseInt(args[args.length - 1], 10) >= 1 && parseInt(args[args.length - 1], 10) <= 10) {
-        count = parseInt(args[args.length - 1], 10);
-        player = args.slice(0, -1).join(' ');
-      } else {
-        player = args.join(' ');
-      }
-    }
+    const { player: parsedPlayer, count, rank } = parseTopArgs(args);
+    let player = parsedPlayer;
 
     if (!player) {
       const linked = getLinkedUser(message.author.id);
@@ -430,6 +473,28 @@ async function handlePrefixCommand(message, osuApi) {
     try {
       await message.channel.sendTyping().catch(() => { });
       const user = await osuApi.getUser(player);
+
+      // Single specific top play mode (e.g. ;top mrekk 20 or ;top mrekk #5)
+      if (rank !== null) {
+        const scores = await osuApi.getUserBestScore(user.id, rank);
+        if (!scores || scores.length === 0) {
+          return message.reply({ content: t(lang, 'top_no_scores', { username: user.username }) });
+        }
+        if (scores.length < rank) {
+          return message.reply({
+            content: t(lang, 'top_rank_not_found', { username: user.username, rank, total: scores.length })
+          });
+        }
+
+        const score = scores[rank - 1];
+        await osuApi.enrichScoreWithBeatmapAndMods(score);
+        const imageBuffer = await generateScoreCard(score, user, { lang, topRank: rank });
+        const attachment = new AttachmentBuilder(imageBuffer, { name: `top_${user.username}_${rank}.png` });
+        const row = createScoreButtons(score, null, lang);
+        return message.reply({ files: [attachment], components: [row] });
+      }
+
+      // List mode (1 - 10)
       const scores = await osuApi.getUserBestScore(user.id, count);
       if (!scores || scores.length === 0) {
         return message.reply({ content: t(lang, 'top_no_scores', { username: user.username }) });
@@ -1099,6 +1164,20 @@ async function handlePrefixCommand(message, osuApi) {
     });
   }
 
+  // 14. Patch Notes: ;patch notes [version|list|latest], ;patch [ver], ;patchnotes, ;changelog, ;pn
+  if (['patch', 'patchnotes', 'changelog', 'pn'].includes(cmd)) {
+    const parsed = parsePatchNotesArgs(args);
+    const payload = createPatchNotesMessage(parsed, lang);
+    try {
+      return await message.reply(payload);
+    } catch (err) {
+      if (err.code === 50013 || err.message?.includes('Missing Permissions')) {
+        return await message.reply({ content: createPatchNotesPlainText(parsed, lang) }).catch(() => { });
+      }
+      throw err;
+    }
+  }
+
   // Not a recognised prefix command
   return false;
 }
@@ -1106,5 +1185,6 @@ async function handlePrefixCommand(message, osuApi) {
 module.exports = {
   handlePrefixCommand,
   parseMiniScoreArgs,
-  parseVersusArgs
+  parseVersusArgs,
+  parseTopArgs
 };

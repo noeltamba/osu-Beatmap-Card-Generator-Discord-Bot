@@ -39,9 +39,10 @@ const translations = {
     cmd_recentlist_mods: 'Filter by mods (e.g. HDDT, HR, NM)',
     cmd_recentlist_grade: 'Filter by specific grade (SS, S, A, B, C, D, F)',
     cmd_recentlist_mode: 'osu! game mode',
-    cmd_top_desc: 'Show a player\'s top plays card',
+    cmd_top_desc: 'Show a player\'s top plays card or a specific top play rank',
     cmd_top_player: 'osu! player username (optional if linked)',
-    cmd_top_count: 'Number of plays to show (1 - 10, default: 10)',
+    cmd_top_count: 'Number of plays to show in the list (1 - 10, default: 10)',
+    cmd_top_rank: 'Show a single score card for this exact top play rank (1 - 100, e.g. 20)',
     cmd_beatmap_desc: 'Show a beatmap info card',
     cmd_beatmap_input: 'osu! beatmap link (e.g. https://osu.ppy.sh/b/12345) or Beatmap ID',
     cmd_beatmap_mods: 'osu! mods to apply (e.g. DT, HR, HDDT, EZ)',
@@ -67,6 +68,8 @@ const translations = {
     cmd_versus_player2: 'Second osu! player to compare against',
     cmd_versus_beatmap: 'Beatmap link or ID (optional, compares profiles if omitted)',
     cmd_github_desc: 'Get the GitHub repository link for Columbina Bot',
+    cmd_patchnotes_desc: 'View release patch notes for any Columbina Bot version',
+    cmd_patchnotes_version: 'Version number (e.g. 1.3.0, latest, or list)',
     cmd_language_desc: 'Choose your preferred language',
     cmd_language_option: 'Directly set language to English or Indonesian',
     cmd_lb_desc: 'Show a global or server leaderboard card for an osu! beatmap',
@@ -117,6 +120,7 @@ const translations = {
 
     top_not_linked: '❌ You have not linked your osu! account yet.\nUse `/link username:<name>` first, or pass a player with `/top player:<name>`.',
     top_no_scores: 'ℹ️ No top plays found for **{username}**.',
+    top_rank_not_found: 'ℹ️ **{username}** does not have a **#{rank}** top play (only {total} recorded).',
     top_error: '❌ Failed to fetch top scores: {message}',
 
     profile_not_linked: '❌ You have not linked your osu! account yet.\nUse `/link username:<name>` first, or pass a player with `/profile player:<name>` or `;p <name>`.',
@@ -191,7 +195,7 @@ const translations = {
       '`;m [player] [top#]` — Mini score card *(recent, top #, or link)*\n' +
       '`;r [player]` — Recent score card with hit stats\n' +
       '`;rl [player] [opts]` — Up to 15 recent plays *(see `;rl help`)*\n' +
-      '`;t [player] [1-10]` — Top plays list (1–10)\n' +
+      '`;t [player] [1-10]` — Top plays list (1-10), or `11-100` / `#N` for a single play\n' +
       '`;s <link|id>` / `;sc` — Score card from a score link or ID',
     help_field_lb_title: 'Leaderboards',
     help_field_lb_desc:
@@ -210,6 +214,7 @@ const translations = {
       '`;b <link|id> [+mods]` — Beatmap info with modded stats\n' +
       '`;link <user>` / `;unlink` — Link or unlink your osu! account\n' +
       '`;lang [en|id]` — Change bot language *(or `/language`)*\n' +
+      '`;patch notes [ver|list]` — View release patch notes\n' +
       '`;about` / `;github` — Bot info & repository',
     help_footer: '{version} • Use the buttons below for ;lb and ;rl guides',
 
@@ -470,9 +475,10 @@ const translations = {
     cmd_recentlist_mods: 'Filter berdasarkan mod (cth: HDDT, HR, NM)',
     cmd_recentlist_grade: 'Filter berdasarkan grade tertentu (SS, S, A, B, C, D, F)',
     cmd_recentlist_mode: 'Mode permainan osu!',
-    cmd_top_desc: 'Tampilkan kartu skor terbaik dari pemain osu!',
+    cmd_top_desc: 'Tampilkan daftar skor terbaik atau satu skor terbaik tertentu',
     cmd_top_player: 'Nama pemain osu! (opsional jika sudah ditautkan)',
-    cmd_top_count: 'Jumlah skor yang ditampilkan (1 - 10, bawaan: 10)',
+    cmd_top_count: 'Jumlah skor pada daftar (1 - 10, bawaan: 10)',
+    cmd_top_rank: 'Tampilkan satu kartu skor untuk peringkat top play ini (1 - 100, cth: 20)',
     cmd_beatmap_desc: 'Tampilkan kartu info beatmap osu!',
     cmd_beatmap_input: 'Tautan beatmap osu! (cth: https://osu.ppy.sh/b/12345) atau ID beatmap',
     cmd_beatmap_mods: 'Mod osu! yang dipakai (cth: DT, HR, HDDT, EZ)',
@@ -498,6 +504,8 @@ const translations = {
     cmd_versus_player2: 'Pemain osu! kedua yang ingin dibandingkan',
     cmd_versus_beatmap: 'Tautan atau ID beatmap (opsional, bandingkan profil jika kosong)',
     cmd_github_desc: 'Dapatkan tautan repositori GitHub Columbina Bot',
+    cmd_patchnotes_desc: 'Lihat catatan pembaruan (patch notes) untuk versi bot tertentu',
+    cmd_patchnotes_version: 'Nomor versi (cth: 1.3.0, latest, atau list)',
     cmd_language_desc: 'Pilih bahasa bot yang kamu mau',
     cmd_language_option: 'Atur bahasa langsung ke Bahasa Inggris atau Bahasa Indonesia',
     cmd_lb_desc: 'Tampilkan kartu leaderboard global atau server untuk beatmap osu!',
@@ -548,6 +556,7 @@ const translations = {
 
     top_not_linked: '❌ Kamu belum menautkan akun osu!.\nPakai `/link username:<nama>` dulu, atau masukkan nama pemain lewat `/top player:<nama>`.',
     top_no_scores: 'ℹ️ Tidak ada skor terbaik yang ditemukan untuk **{username}**.',
+    top_rank_not_found: 'ℹ️ **{username}** belum punya top play **#{rank}** (hanya tercatat {total}).',
     top_error: '❌ Gagal mengambil skor terbaik: {message}',
 
     profile_not_linked: '❌ Kamu belum menautkan akun osu!.\nPakai `/link username:<nama>` dulu, atau masukkan nama pemain lewat `/profile player:<nama>` atau `;p <nama>`.',
@@ -622,7 +631,7 @@ const translations = {
       '`;m [pemain] [top#]` — Kartu skor mini *(terbaru, peringkat teratas, atau tautan)*\n' +
       '`;r [pemain]` — Kartu skor terbaru lengkap dengan rincian hit\n' +
       '`;rl [pemain] [opsi]` — Hingga 15 skor terbaru *(lihat `;rl help`)*\n' +
-      '`;t [pemain] [1-10]` — Daftar skor terbaik (1–10)\n' +
+      '`;t [pemain] [1-10]` — Daftar skor terbaik (1-10), atau `11-100` / `#N` untuk satu skor\n' +
       '`;s <tautan|id>` / `;sc` — Kartu skor dari tautan atau ID skor',
     help_field_lb_title: 'Leaderboard',
     help_field_lb_desc:
@@ -641,6 +650,7 @@ const translations = {
       '`;b <tautan|id> [+mod]` — Info beatmap dan hitungan mod\n' +
       '`;link <nama>` / `;unlink` — Tautkan atau lepas akun osu!\n' +
       '`;lang [en|id]` — Ganti bahasa bot *(atau `/language`)*\n' +
+      '`;patch notes [versi|list]` — Lihat catatan pembaruan (patch notes)\n' +
       '`;about` / `;github` — Info bot & repositori',
     help_footer: '{version} • Pakai tombol di bawah untuk panduan ;lb dan ;rl',
 
