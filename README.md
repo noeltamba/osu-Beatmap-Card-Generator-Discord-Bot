@@ -8,13 +8,26 @@
   [![Official Website](https://img.shields.io/badge/Official_Website-Visit_Here-f43f5e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://noeltamba.github.io/osu-Beatmap-Card-Generator-Discord-Bot/)
 
 </div>
-# 🎮 osu! Beatmap Card Generator - Release v1.7.3
+# 🎮 osu! Beatmap Card Generator - Release v1.7.4
 
-A high-performance Discord bot generating visually stunning, frosted-glass score, leaderboard, and beatmap cards. Featuring ultra-fast prefix commands (`;`), live gameplay session thread tracking (`/track`), accurate osu! API v2 / Lazer score modeling, and stream-ready mini widgets.
+A high-performance Discord bot generating frosted-glass score, leaderboard, and beatmap cards. Features quick prefix commands (`;`), live gameplay session thread tracking (`/track`), osu! API v2 / Lazer score modeling, and compact mini widgets.
 
 ---
 
-### ✨ What's New in v1.7.3?
+### ✨ What's New in v1.7.4?
+
+* **Top Plays Redesign & Single-Rank Lookup (`/top`, `;top`, `;t`, `;best`)**:
+  * Rebuilt `topCardGenerator.js` (`1120px`) into three zones: a full-width `#1` hero banner with beatmap cover art and gold peak PP readout, a side-by-side `#2` and `#3` podium duo, and a `#4` to `#10` performance ledger with cover thumbnails, `0.95^n` weighted PP, dynamic play counts, and an explicit empty state.
+  * Added single-play lookup: pass `11` to `100` (e.g. `;top mrekk 20`), `#N` (e.g. `;top mrekk #5`), `rank=N`, or `/top rank:<1-100>` to render that exact top play as a full score card with a `TOP #N` badge (keeping `1` to `10` as list count).
+* **Dynamic Patch Notes Command (`/patchnotes`, `;patch notes`)**:
+  * Reads release history directly from `README.md` (cached by file modified time), supporting `;patch notes <version>`, `latest`, and `list`, aliases (`;patch`, `;patchnotes`, `;changelog`, `;pn`), `/patchnotes` version autocomplete, Older / All Versions / Newer navigation buttons, and plain-text fallbacks.
+* **Compact Mini Profile Card (`/pcard`, `;pcard`, `;miniprofile`)**:
+  * Split `;pcard` / `/pcard` from the full `;profile` / `;p` card into a `520 × 210 px` summary badge with country flag left of the username, Total PP and playstyle badge, 4 stat capsules (`ACCURACY`, `TOP PLAY`, `PLAYS`, `HOURS`), a segmented `AIM / SPD / ACC` bar, grade chips (`SS`, `S`, `A`), and a centered `Columbina` watermark in the bottom gap (icon-only fallback on narrow gaps).
+  * Defaults card labels to English (`en`) and switches to Indonesian (`id`) when the user's language preference is set to `id`.
+* **Leaderboard, Score Card & Language Fixes**:
+  * Skipped duplicate FC PP calculation work, tightened leaderboard polish, shared button builders, and refined `;sc` and `;lang` handling.
+
+### ✨ Previous Release: v1.7.3
 
 * **🔔 Live Tracker Mention Hotfix (`/track`)**:
   * Fixed an issue where live score posts and session completion notices rendered `<@undefined>` instead of tagging the session owner (now resolves `session.discordUserId` with explicit `allowedMentions`).
@@ -235,12 +248,14 @@ A high-performance Discord bot generating visually stunning, frosted-glass score
 | **`/servertop`** *(Updated!)* | `[sort]`, `[mode]` | Displays a Discord Server Overall PP & Bancho stats leaderboard card with an onboarding callout embed. |
 | **`/recentlist`** | `[player]`, `[count]`, `[pass]`, `[fc]`, `[choke]`, `[ranked]`, `[sort]`, `[mods]`, `[grade]`, `[mode]` | Displays a visual recent plays list card (up to 15 plays) with flexible filtering and sorting. |
 | **`/versus`** | `player2`, `[player1]`, `[beatmap]` | Displays a split-screen head-to-head versus card comparing scores on a beatmap or profiles. |
-| **`/profile`** | `[player]` | Displays a modern visual profile card with skill breakdown and Bancho stats. |
+| **`/profile`** | `[player]` | Displays the full portrait profile card (`900×920 px`) with skill donut breakdown, medals, and Bancho stats. |
+| **`/pcard`** *(Updated!)* | `[player]` | Displays the compact mini profile card (`520×210 px`) with rank, PP, 4 core stats, skill bar, and grade chips. |
 | **`/compare`** | `beatmap`, `[player]` | Displays a player's personal best score on a beatmap. |
 | **`/miniscorecard`** | `[player]`, `[link]`, `[top]` | Displays a compact, aesthetic mini score card widget with combo badge, star rating, PP, avatar with flag, and mod chips. |
 | **`/recent`** | `[player]` | Displays a comprehensive visual score card with full hit judgments (300/100/50/miss), PP breakdown, and modded map stats. |
 | **`/scorecard`** | `link` | Displays a full detailed score card from an osu! score URL or numeric Score ID. |
-| **`/top`** | `[player]`, `[count]` | Displays a leaderboard card of a player's top performance plays (1 to 10 plays). |
+| **`/top`** *(Updated!)* | `[player]`, `[count]`, `[rank]` | Displays a redesigned top plays card (`count`: 1 to 10) or a single ranked top play score card (`rank`: 1 to 100). |
+| **`/patchnotes`** *(New!)* | `[version]` | Displays release patch notes parsed from `README.md` with version autocomplete and navigation buttons. |
 | **`/beatmap`** | `input`, `[mods]` | Displays an osu! beatmap information card with mod-calculated attributes (*DT, HR, HD, EZ, etc.*). |
 | **`/showcase`** | `link`, `[player]`, `[mods]` | Displays a dedicated beatmap showcase card for gameplay showcases with a golden crown badge. |
 | **`/link`** | `username` | Links your Discord account to your osu! profile for seamless usage without typing your username. |
@@ -263,10 +278,12 @@ You can also use the lightning-fast `;` prefix directly in chat without opening 
 | `;rl` | `;recentlist`, `;rslist` | Recent 15 plays visual list with combo filters (`;rl help` for full guide) | `;rl` • `;rl pass=true sort=pp` • `;rl fc=true` |
 | `;vs` | `;versus` | Head-to-head duel on beatmap or profile (supports map replies) | `;vs BTMC` • `;vs BTMC mrekk` |
 | `;c` | `;compare` | Compare/check personal best score on map (reply to any bot) | `;c` • `;c Utami` |
-| `;pcard` | `;profile`, `;p`, `;user` | Modern profile card with skill breakdown | `;pcard` • `;pcard Utami` |
+| `;pcard` *(Updated!)* | `;miniprofile` | Compact mini profile card (`520×210 px`) | `;pcard` • `;pcard Utami` |
+| `;profile` | `;p`, `;user` | Full portrait profile card with skill donut breakdown | `;profile` • `;p Utami` |
 | `;miniscorecard` | `;m`, `;mini` | Compact mini score card | `;m` • `;m Utami` • `;m 1` • `;m Utami 1` |
 | `;recent` | `;r`, `;rs` | Detailed full score card | `;r` • `;r Utami` |
-| `;top` | `;t`, `;best` | Top performance plays card | `;t` • `;t 5` • `;t Utami 5` |
+| `;top` *(Updated!)* | `;t`, `;best` | Top plays list (`1-10`) or single top play card (`11-100`, `#N`, `rank=N`) | `;t` • `;t 5` • `;top mrekk 20` • `;top mrekk #5` |
+| `;patch notes` *(New!)* | `;patch`, `;patchnotes`, `;changelog`, `;pn` | View release patch notes parsed from `README.md` | `;patch notes 1.3.0` • `;patch notes list` |
 | `;scorecard` | `;s`, `;sc`, `;score` | Score card from score URL or ID | `;sc 7265198407` |
 | `;beatmap` | `;b`, `;map` | Beatmap info card with mods | `;b 129891 +HDDT` |
 | `;link` | - | Link Discord account to osu! user | `;link Utami` |
